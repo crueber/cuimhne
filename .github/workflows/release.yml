@@ -1,0 +1,153 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-amd64
+            os: windows-latest
+          - name: macos-arm64
+            os: macos-latest
+          - name: linux-amd64
+            os: ubuntu-22.04
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@0aaccfd150d50ccaeb58ebd88d36e91967a5f35b # v5.4.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install Linux desktop dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.0-dev libsecret-1-dev pkg-config
+      - name: Install frontend dependencies
+        run: npm --prefix frontend ci
+      - name: Install pinned lint tools
+        shell: bash
+        run: make install-tools
+      - name: Verify gate before packaging
+        env:
+          CI: "true"
+        shell: bash
+        run: make check
+      - name: Package Windows (amd64)
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          make frontend-build
+          mkdir -p dist/pkg
+          WINDRES=$(command -v windres || echo "$(dirname "$(command -v gcc)")/windres")
+          "$WINDRES" -I build/windows -i build/windows/cuimhne.rc -O coff -o cmd/cuimhne/rsrc_windows_amd64.syso
+          MOD_PATH=$(awk '/^module / {print $2; exit}' go.mod)
+          CGO_ENABLED=1 CGO_CPPFLAGS="-DSQLITE_ENABLE_FTS5 -DSQLITE_SECURE_DELETE" CGO_LDFLAGS="-lm" \
+            go build -trimpath -tags "desktop,production" -ldflags="-s -w -H=windowsgui -X ${MOD_PATH}/internal/app.AppVersion=${VERSION}" -o dist/pkg/cuimhne.exe ./cmd/cuimhne
+          rm -f cmd/cuimhne/rsrc_windows_amd64.syso
+          cp build/windows/icon.ico LICENSE NOTICE README.md dist/pkg/
+          pwsh -Command "Compress-Archive -Path dist/pkg/* -DestinationPath dist/cuimhne-${VERSION}-windows-amd64.zip -Force"
+      - name: Package macOS (arm64 .app bundle)
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          make build
+          mkdir -p "dist/Cuimhne.app/Contents/MacOS" "dist/Cuimhne.app/Contents/Resources"
+          cp bin/cuimhne "dist/Cuimhne.app/Contents/MacOS/cuimhne"
+          cp build/darwin/iconfile.icns "dist/Cuimhne.app/Contents/Resources/iconfile.icns"
+          cp LICENSE NOTICE "dist/Cuimhne.app/Contents/Resources/"
+          cat > "dist/Cuimhne.app/Contents/Info.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>Cuimhne</string>
+            <key>CFBundleDisplayName</key><string>Cuimhne</string>
+            <key>CFBundleIdentifier</key><string>io.github.crueber.cuimhne</string>
+            <key>CFBundleVersion</key><string>${VERSION#v}</string>
+            <key>CFBundleShortVersionString</key><string>${VERSION#v}</string>
+            <key>CFBundleExecutable</key><string>cuimhne</string>
+            <key>CFBundleIconFile</key><string>iconfile</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          EOF
+          (cd dist && ditto -c -k --sequesterRsrc --keepParent Cuimhne.app "cuimhne-${VERSION}-macos-arm64.zip")
+      - name: Package Linux (amd64)
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          make build
+          mkdir -p "dist/cuimhne-${VERSION}-linux-amd64"
+          cp bin/cuimhne build/linux/cuimhne.desktop LICENSE NOTICE README.md "dist/cuimhne-${VERSION}-linux-amd64/"
+          cp build/appicon.png "dist/cuimhne-${VERSION}-linux-amd64/cuimhne.png"
+          (cd dist && tar -czf "cuimhne-${VERSION}-linux-amd64.tar.gz" "cuimhne-${VERSION}-linux-amd64")
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cuimhne-${{ matrix.name }}
+          path: |
+            dist/cuimhne-*.zip
+            dist/cuimhne-*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Generate SHA256SUMS.txt
+        run: |
+          cd dist
+          ls -1 | grep -v '^SHA256SUMS\.txt$' | sort | xargs sha256sum > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Attest build provenance (Sigstore / GitHub)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/cuimhne-*.zip
+            dist/cuimhne-*.tar.gz
+            dist/SHA256SUMS.txt
+      - name: Create draft release, upload assets, and publish
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes \
+              --title "Cuimhne $GITHUB_REF_NAME" \
+              --notes "Cross-platform desktop builds for Windows (amd64), macOS (Apple Silicon .app), and Linux (amd64). Verify downloads with \`SHA256SUMS.txt\` and GitHub build provenance (\`gh attestation verify <file> --owner crueber\`).
+
+          **First launch notes (no Apple notarization / Windows Authenticode cert yet):**
+          - **Windows:** SmartScreen -> *More info* -> *Run anyway* (requires WebView2, pre-installed on Windows 10/11).
+          - **macOS:** Right-click \`Cuimhne.app\` -> *Open* -> *Open* (or \`xattr -dr com.apple.quarantine Cuimhne.app\`).
+          - **Linux:** Extract and run \`./cuimhne\` (uses GTK3/WebKit2GTK and Secret Service / KWallet)."
+          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          gh release edit "$GITHUB_REF_NAME" --draft=false

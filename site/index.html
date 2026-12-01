@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cuimhne — Explore, search, and archive your Signal history locally</title>
+<meta name="description" content="Cuimhne is a fast, 100% offline, encrypted desktop app for viewing, searching, and archiving Signal chat history across Windows, macOS, and Linux.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://crueber.github.io/cuimhne/">
+<meta property="og:title" content="Cuimhne — Your Signal history, mapped">
+<meta property="og:description" content="52-week text-volume heatmaps, click-and-drag multi-day transcripts, instant FTS5 search, and full SQLCipher encryption at rest. Zero cloud, zero ports.">
+<meta property="og:image" content="https://crueber.github.io/cuimhne/img/01-activity-atlas-main.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="img/icon.png" type="image/png">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top__row">
+    <a class="wordmark" href="#top" aria-label="Cuimhne, back to top">
+      <img src="img/icon.png" width="30" height="30" alt="">CUIMHNE
+    </a>
+    <nav class="top__nav" aria-label="Sections">
+      <a href="#atlas">The Atlas</a>
+      <a href="#features">Features</a>
+      <a href="#keys">Keyboard</a>
+      <a href="#security">Security</a>
+      <a href="#install">Install</a>
+      <a class="btn btn--small" href="https://github.com/crueber/cuimhne/releases/latest">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ── Hero ──────────────────────────────────────────────────────────────── -->
+  <section class="hero">
+    <div class="hero__glow" aria-hidden="true"></div>
+    <div class="wrap hero__copy">
+      <img class="hero__icon" src="img/icon.png" width="92" height="92" alt="Cuimhne shield and Activity Atlas icon">
+      <p class="eyebrow"><span class="dot" aria-hidden="true"></span> Free &middot; MIT open source &middot; Windows, macOS, Linux</p>
+      <h1>Your Signal history, <span class="hl">mapped</span>.</h1>
+      <p class="lede">Cuimhne turns years of Signal conversations across all your machines into a single encrypted,
+        searchable <strong>Activity Atlas</strong> on your own computer. Pinpoint any day, drag across a whole week,
+        or search 100,000 messages in milliseconds — completely offline.</p>
+      <div class="cta">
+        <a class="btn btn--big" href="https://github.com/crueber/cuimhne/releases/latest">Download Cuimhne</a>
+        <a class="btn btn--big btn--ghost" href="https://github.com/crueber/cuimhne">View on GitHub</a>
+      </div>
+      <p class="say"><em>Cuimhne</em> is Irish for &ldquo;memory&rdquo; or &ldquo;remembrance&rdquo;. Say it
+        <strong>KIV-neh</strong> <span class="ipa">/ˈkɪvʲnʲə/</span>.</p>
+    </div>
+
+    <div class="wrap--wide">
+      <figure class="window">
+        <img src="img/01-activity-atlas-main.jpg" width="1600" height="900" alt="Cuimhne Activity Atlas main view with contacts sidebar, 52-week heatmap, chronological transcript, and 24-hour hourly scrubber">
+      </figure>
+      <p class="fine">All screenshots use invented sample data and fictional contacts.</p>
+    </div>
+  </section>
+
+  <!-- ── Numbers ───────────────────────────────────────────────────────────── -->
+  <section class="stats" aria-label="Measured performance and privacy">
+    <div class="wrap stats__row">
+      <div class="stat"><b>0.1&nbsp;ms</b><span>52-week text-volume heatmap query across 100k messages</span></div>
+      <div class="stat"><b>24&nbsp;ms</b><span>FTS5 search &amp; Hit Map across 100k encrypted messages</span></div>
+      <div class="stat"><b>0</b><span>HTTP ports, cloud servers, trackers, or outbound network calls</span></div>
+      <div class="stat"><b>19&nbsp;KB</b><span>of vanilla JavaScript — zero frameworks, bundled locally</span></div>
+    </div>
+  </section>
+
+  <!-- ── Problem ───────────────────────────────────────────────────────────── -->
+  <section>
+    <div class="wrap narrow">
+      <h2 class="big">Signal is built for the moment.<br><span class="muted">Not for five years later.</span></h2>
+      <p class="section-lede">Try finding a spreadsheet someone sent last October, reading back through a long trip,
+        or combining chats from an old Linux laptop and a new Windows PC. Cuimhne pulls your history into one
+        self-contained encrypted vault — independent of Signal Desktop — and lets you navigate years of memory at a
+        glance.</p>
+    </div>
+  </section>
+
+  <!-- ── Signature Anatomy: The Activity Atlas ─────────────────────────────── -->
+  <section id="atlas" class="band">
+    <div class="wrap">
+      <p class="kicker">The Activity Atlas</p>
+      <h2 class="section-title">A whole year of conversation, weighted by what was actually said.</h2>
+      <p class="section-lede">Some days have thirty one-word replies. Other days have two long, unforgettable messages.
+        Cuimhne scores every day by full UTF-8 text volume against an outlier-resistant average.</p>
+
+      <div class="anatomy" role="img" aria-label="Anatomy of Cuimhne's Activity Atlas heatmap showing text-volume cells, a dragged cyan multi-day swath, and an amber search hit">
+        <div class="anatomy__top">
+          <span class="anatomy__title">Sarah Chen &middot; 2026 Text-Volume Heatmap</span>
+          <span class="anatomy__badge">2026-10-14 &rarr; 2026-10-24 (11 days) &middot; 27.0K chars</span>
+        </div>
+        <div class="mini-atlas" aria-hidden="true">
+          <!-- Row 1 -->
+          <span class="c l1"></span><span class="c"></span><span class="c l2"></span><span class="c l1"></span><span class="c l3"></span><span class="c l2"></span><span class="c l4"></span><span class="c l3"></span>
+          <span class="c l1"></span><span class="c"></span><span class="c l2"></span><span class="c l4"></span><span class="c l2"></span><span class="c l1"></span><span class="c l3"></span><span class="c l2"></span>
+          <span class="c l1"></span><span class="c l2 swath swath-end"></span><span class="c l4 swath"></span><span class="c l3 swath"></span><span class="c l2 swath"></span><span class="c l1"></span><span class="c l2"></span><span class="c l3"></span>
+          <!-- Row 2 -->
+          <span class="c l2"></span><span class="c l1"></span><span class="c l1"></span><span class="c l3"></span><span class="c l2"></span><span class="c l4"></span><span class="c l3"></span><span class="c l2"></span>
+          <span class="c"></span><span class="c l1"></span><span class="c l3"></span><span class="c l3"></span><span class="c l1"></span><span class="c l2"></span><span class="c hit"></span><span class="c l1"></span>
+          <span class="c l2"></span><span class="c l3 swath"></span><span class="c l4 swath"></span><span class="c l2 swath"></span><span class="c l3 swath"></span><span class="c l2"></span><span class="c l1"></span><span class="c l2"></span>
+          <!-- Row 3 -->
+          <span class="c"></span><span class="c l2"></span><span class="c l2"></span><span class="c l1"></span><span class="c l4"></span><span class="c l3"></span><span class="c l2"></span><span class="c l1"></span>
+          <span class="c l2"></span><span class="c l1"></span><span class="c l2"></span><span class="c l4"></span><span class="c l3"></span><span class="c l1"></span><span class="c l2"></span><span class="c l3"></span>
+          <span class="c l1"></span><span class="c l4 swath"></span><span class="c l3 swath"></span><span class="c l4 swath"></span><span class="c l2 swath swath-end"></span><span class="c l1"></span><span class="c"></span><span class="c l2"></span>
+          <!-- Row 4 -->
+          <span class="c l1"></span><span class="c l1"></span><span class="c l3"></span><span class="c l2"></span><span class="c l2"></span><span class="c l4"></span><span class="c l4"></span><span class="c l2"></span>
+          <span class="c l1"></span><span class="c"></span><span class="c l3"></span><span class="c l2"></span><span class="c l1"></span><span class="c l2"></span><span class="c l3"></span><span class="c l2"></span>
+          <span class="c l2"></span><span class="c l1"></span><span class="c l2"></span><span class="c l3"></span><span class="c l1"></span><span class="c l2"></span><span class="c l3"></span><span class="c l1"></span>
+          <!-- Row 5 -->
+          <span class="c"></span><span class="c l2"></span><span class="c l1"></span><span class="c l3"></span><span class="c l3"></span><span class="c l2"></span><span class="c l3"></span><span class="c l1"></span>
+          <span class="c l2"></span><span class="c l1"></span><span class="c l1"></span><span class="c l3"></span><span class="c l2"></span><span class="c"></span><span class="c l2"></span><span class="c l4"></span>
+          <span class="c l1"></span><span class="c l2"></span><span class="c l3"></span><span class="c l1"></span><span class="c l2"></span><span class="c l3"></span><span class="c l2"></span><span class="c l1"></span>
+        </div>
+
+        <ol class="callouts">
+          <li><b>Intelligent text-volume scale.</b> Winsorized P90 active-day averaging highlights deep conversations while preventing one giant paste from flattening the year.</li>
+          <li><b>Click-and-drag swaths.</b> Drag across any stretch of days (outlined in cyan) to stream the full multi-day transcript with date dividers.</li>
+          <li><b>24-hour scrubber rail.</b> A vertical <span class="mono">00:00&ndash;23:00</span> histogram beside the transcript jumps straight to peak hours.</li>
+          <li><b>Amber &amp; cyan Hit Map.</b> Search dims non-matching days and lights up hits across one person or every chat at once.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Feature Stories ───────────────────────────────────────────────────── -->
+  <section id="features">
+    <div class="wrap stories">
+      <div>
+        <p class="kicker">Designed for looking back</p>
+        <h2 class="section-title">Every conversation, attachment, and date — two clicks away.</h2>
+      </div>
+
+      <article class="story">
+        <div class="story__text">
+          <h3>Click a day, or drag across a whole week</h3>
+          <p>Click any cell on the 52-week grid to open that day&rsquo;s transcript and hourly activity bar. Need the
+            entire back-and-forth from a trip or project sprint? Press and drag across any swath of days to stream all
+            of them chronologically with clear date dividers.</p>
+          <ul class="ticks">
+            <li>Forward or backward drag selection, plus <kbd>Shift</kbd>+click</li>
+            <li>Paginated &ldquo;Load more&rdquo; keeps huge multi-month swaths instant</li>
+            <li>Same selected range automatically cross-filters Media &amp; Links</li>
+          </ul>
+        </div>
+        <figure class="shot">
+          <img src="img/08-drag-range-transcript.png" width="1280" height="720" loading="lazy" alt="Cuimhne showing a dragged 11-day cyan swath on the heatmap and multi-day chronological transcript with date dividers">
+        </figure>
+      </article>
+
+      <article class="story story--flip">
+        <div class="story__text">
+          <h3>Full-text FTS5 Search &amp; Hit Map</h3>
+          <p>Press <kbd>/</kbd> and type. Cuimhne searches message bodies and attachment filenames via SQLite FTS5,
+            turning the 52-week grid into an amber-and-cyan Hit Map so you can see <em>when</em> a topic came up across
+            the entire year.</p>
+          <ul class="ticks">
+            <li>Combine keywords with <span class="mono">has:file</span>, <span class="mono">has:link</span>, and <span class="mono">from:me</span></li>
+            <li>One-click <strong>Jump to context &rarr;</strong> opens the full surrounding conversation</li>
+            <li>Auto-switches to the year of matching hits when searching older history</li>
+          </ul>
+        </div>
+        <figure class="shot">
+          <img src="img/02-search-hit-map.jpg" width="1600" height="900" loading="lazy" alt="Search Hit Map with glowing amber and cyan cells and highlighted keyword results">
+        </figure>
+      </article>
+
+      <article class="story">
+        <div class="story__text">
+          <h3>Search every contact at once with All Chats</h3>
+          <p>Can&rsquo;t remember <em>who</em> sent you that tax return or confirmation code? Click <strong>All
+            Chats</strong> at the top of the sidebar to light up matching days across every person and group in your
+            archive, then jump straight into that conversation.</p>
+          <ul class="ticks">
+            <li>Instant summary readout across contacts and days</li>
+            <li>Results grouped by contact and date with safe text highlighting</li>
+          </ul>
+        </div>
+        <figure class="shot">
+          <img src="img/07-global-search.jpg" width="1600" height="900" loading="lazy" alt="All Chats global search view highlighting matches across multiple contacts">
+        </figure>
+      </article>
+
+      <article class="story story--flip">
+        <div class="story__text">
+          <h3>Media, Files &amp; Links — organized by month</h3>
+          <p>Switch to <strong>Media &amp; Files</strong> or <strong>Links</strong> right beneath the heatmap to browse
+            every shared photo, PDF, spreadsheet, and URL grouped by month. Click or drag dates above to narrow the
+            gallery, and hover any item for <strong>View in chat</strong>.</p>
+          <ul class="ticks">
+            <li>Safe local image previews over Wails IPC — zero external requests</li>
+            <li>Links are kept strictly offline with one-click copy, never auto-fetched</li>
+          </ul>
+        </div>
+        <figure class="shot">
+          <img src="img/03-media-files.jpg" width="1600" height="900" loading="lazy" alt="Month-grouped Media and Files gallery with PDF, spreadsheet, and image cards">
+        </figure>
+      </article>
+
+      <article class="story">
+        <div class="story__text">
+          <h3>Sync live Signal Desktop &amp; merge exports from every machine</h3>
+          <p>Cuimhne auto-detects your local Signal Desktop installation on Windows (DPAPI), macOS (Keychain), and
+            Linux (<span class="mono">libsecret</span>/<span class="mono">kwallet</span>) and reads a temporary
+            read-only snapshot — never locking or modifying Signal&rsquo;s live database.</p>
+          <ul class="ticks">
+            <li>Imports Signal&rsquo;s native <span class="mono">main.jsonl</span> + <span class="mono">files/</span> chat exports directly</li>
+            <li>Handles <span class="mono">.html</span>, <span class="mono">.md</span>, <span class="mono">.txt</span>, <span class="mono">.json</span>, <span class="mono">.sqlite</span>, and <span class="mono">.cuimhne</span> bundles</li>
+            <li>Automatic SHA-256 deduplication merges overlapping machines cleanly</li>
+          </ul>
+        </div>
+        <figure class="shot">
+          <img src="img/04-data-sources-sync.jpg" width="1600" height="900" loading="lazy" alt="Data Sources and Signal Sync modal showing local Signal Desktop status and loaded archives">
+        </figure>
+      </article>
+    </div>
+  </section>
+
+  <!-- ── Keyboard ──────────────────────────────────────────────────────────── -->
+  <section id="keys" class="band">
+    <div class="wrap split">
+      <div>
+        <p class="kicker">Responsive &amp; keyboard-friendly</p>
+        <h2 class="section-title">Fast with the mouse. Just as fast from the keyboard.</h2>
+        <p class="section-lede">Built in lean Vanilla JavaScript (zero heavy frameworks) and responsive down to an
+          <span class="mono">800px</span> window width so it sits comfortably beside your notes or browser.</p>
+      </div>
+      <dl class="keys">
+        <div><dt><kbd>/</kbd></dt><dd>Focus the search bar</dd></div>
+        <div><dt><kbd>Esc</kbd></dt><dd>Close active modal or clear search</dd></div>
+        <div><dt><kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>⌘</kbd><kbd>B</kbd></dt><dd>Collapse or expand the contacts sidebar</dd></div>
+        <div><dt><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></dt><dd>Step across day cells on the 52-week heatmap</dd></div>
+        <div><dt><kbd>Drag</kbd> / <kbd>Shift</kbd>+Click</dt><dd>Select a multi-day swath into the transcript</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- ── Security & Export ─────────────────────────────────────────────────── -->
+  <section id="security">
+    <div class="wrap">
+      <p class="kicker">Encrypted at rest &middot; zero network sockets</p>
+      <h2 class="section-title">Private by architecture, not by promise.</h2>
+      <p class="section-lede">Cuimhne runs strictly over in-process Wails IPC with zero local HTTP ports and zero
+        outbound network calls. Once imported, your archive is encrypted end-to-end on disk and belongs solely to you.</p>
+
+      <div class="grid grid--3">
+        <article class="card">
+          <span class="card__tag">Two-tier keys</span>
+          <h3>SQLCipher + AES-256-GCM</h3>
+          <p>An optional Argon2id passphrase (64&nbsp;MiB, t=3) or OS keyring KEK wraps a random 32-byte Master Key.
+            HKDF-SHA256 derives separate keys for <span class="mono">cuimhne.db</span> and content-addressed blobs.</p>
+        </article>
+        <article class="card">
+          <span class="card__tag">Zero-touch sync</span>
+          <h3>Signal stays read-only</h3>
+          <p>Sync copies <span class="mono">sql/db.sqlite</span> into a private <span class="mono">0700</span> temp
+            snapshot, unwraps Signal&rsquo;s key in memory only, and zeroes all key material on lock or exit.</p>
+        </article>
+        <article class="card">
+          <span class="card__tag">No lock-in</span>
+          <h3>Export any time</h3>
+          <p>Export all chats, one contact, or a date range to encrypted <span class="mono">.cuimhne</span> bundles,
+            offline HTML + Media, Markdown + Media, or versioned JSON.</p>
+        </article>
+      </div>
+
+      <div class="grid grid--2">
+        <figure class="shot">
+          <img src="img/05-vault-unlock.jpg" width="1600" height="900" loading="lazy" alt="Cuimhne encrypted vault unlock screen with archive selector and passphrase input">
+        </figure>
+        <figure class="shot">
+          <img src="img/06-export-modal.jpg" width="1600" height="900" loading="lazy" alt="Export from Archive modal with scope selector, four export formats, and attachment size estimate">
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Install ───────────────────────────────────────────────────────────── -->
+  <section id="install" class="band">
+    <div class="wrap">
+      <p class="kicker">Get started in two minutes</p>
+      <h2 class="section-title">Download, unlock, explore.</h2>
+
+      <ol class="steps">
+        <li><b>Download</b> the build for Windows, macOS, or Linux from
+          <a href="https://github.com/crueber/cuimhne/releases/latest">GitHub Releases</a> and check
+          <span class="mono">SHA256SUMS.txt</span>.</li>
+        <li><b>Create your encrypted vault</b> with an optional passphrase (Argon2id) or OS keyring protection.</li>
+        <li><b>Click Sync</b> to pull your local Signal Desktop history or import existing
+          <span class="mono">signal-export</span> folders.</li>
+      </ol>
+
+      <div class="grid grid--3">
+        <article class="card">
+          <h3>Windows (amd64)</h3>
+          <p>Unzip and run <span class="mono">cuimhne.exe</span>. Uses built-in WebView2 and DPAPI. If SmartScreen
+            appears on unsigned builds, choose <strong>More info &rarr; Run anyway</strong>.</p>
+        </article>
+        <article class="card">
+          <h3>macOS (Apple Silicon)</h3>
+          <p>Unzip <span class="mono">Cuimhne.app</span> into Applications. First launch: right-click
+            <strong>Cuimhne.app &rarr; Open &rarr; Open</strong> (or clear quarantine with <span class="mono">xattr</span>).</p>
+        </article>
+        <article class="card">
+          <h3>Linux (amd64)</h3>
+          <p>Extract and run <span class="mono">./cuimhne</span>. Uses GTK&nbsp;3 / WebKit2GTK and Secret Service
+            (GNOME Keyring or KWallet) for Signal sync and keyring mode.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Closing CTA ───────────────────────────────────────────────────────── -->
+  <section class="final">
+    <div class="wrap">
+      <div class="final__box">
+        <h2>Keep your conversations.<br>Own your history.</h2>
+        <p>Free, local-first, encrypted, and open source under the MIT license.</p>
+        <div class="cta">
+          <a class="btn btn--big btn--invert" href="https://github.com/crueber/cuimhne/releases/latest">Download Cuimhne</a>
+          <a class="btn btn--big btn--ghost" href="https://github.com/crueber/cuimhne">Star on GitHub</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot__row">
+    <span class="wordmark wordmark--small"><img src="img/icon.png" width="22" height="22" alt="">CUIMHNE</span>
+    <span class="foot__links">
+      <a href="https://github.com/crueber/cuimhne">GitHub</a>
+      <a href="https://github.com/crueber/cuimhne/releases">Releases</a>
+      <a href="https://github.com/crueber/cuimhne/blob/main/docs/SCHEMA-AND-ENCRYPTION.md">Encryption Spec</a>
+      <a href="https://github.com/crueber/cuimhne/blob/main/LICENSE">MIT License</a>
+    </span>
+  </div>
+  <div class="wrap">
+    <p class="fine">Signal is a trademark of Signal Technology Foundation. Cuimhne is an independent, local-first
+      open-source project and is not affiliated with or endorsed by Signal.</p>
+  </div>
+</footer>
+
+</body>
+</html>

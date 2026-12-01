@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Cuimhne
+GenericName=Signal Chat History Archiver
+Comment=Explore, search, and archive your Signal history locally
+Exec=cuimhne
+Icon=cuimhne
+Terminal=false
+Categories=Utility;Network;Chat;
+StartupWMClass=cuimhne
