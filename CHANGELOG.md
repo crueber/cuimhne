@@ -4,6 +4,10 @@ All notable changes to **Cuimhne** will be documented in this file.
 
 ## [Unreleased]
 
+## [v0.1.7] - 2026-12-01
+
+- **GitHub `publish` job repo context fix:** Added `GH_REPO: ${{ github.repository }}` and explicit `--repo "$GITHUB_REPOSITORY"` flags on `gh release` commands in `.github/workflows/release.yml` and `scripts/publish/release.yml` (guarded in `scripts/check-repo.sh`) so release publication succeeds without a `.git` checkout in the `publish` job.
+
 ## [v0.1.6] - 2026-12-01
 
 - **GitHub `build-macos` container VCS fix:** Passed `-buildvcs=false` and configured `safe.directory` in `build-macos` (`.github/workflows/release.yml`, `scripts/publish/release.yml`, guarded in `scripts/check-repo.sh`) so `go build` succeeds inside GitHub Actions root containers over host-owned checkouts.
