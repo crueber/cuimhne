@@ -83,7 +83,7 @@ for f in build/appicon.png build/darwin/iconfile.icns build/windows/icon.ico bui
 done
 for wf in .github/workflows/release.yml scripts/publish/release.yml; do
   [ -e "$wf" ] || continue
-  for asset in iconfile.icns cuimhne.rc cuimhne.desktop attest-build-provenance; do
+  for asset in iconfile.icns cuimhne.rc cuimhne.desktop attest-build-provenance "codesign --force --deep --sign -"; do
     grep -q "$asset" "$wf" || fail "$wf does not include $asset"
   done
 done
@@ -95,7 +95,7 @@ if [ -f .forgejo/workflows/ci.yml ]; then
   done
 fi
 if [ -f .forgejo/workflows/release.yml ]; then
-  for dep in "x86_64-w64-mingw32-gcc" "cuimhne.rc" "cuimhne.desktop" "goreleaser-cross-toolchains" "GOOS=darwin" "GOARCH=arm64" "iconfile.icns" "macos-arm64.zip" "SHA256SUMS.txt" "JSON.parse" "DELETE"; do
+  for dep in "x86_64-w64-mingw32-gcc" "cuimhne.rc" "cuimhne.desktop" "goreleaser-cross-toolchains" "GOOS=darwin" "GOARCH=arm64" "iconfile.icns" "macos-arm64.zip" "rcodesign" "CodeResources" "SHA256SUMS.txt" "JSON.parse" "DELETE"; do
     grep -q "$dep" .forgejo/workflows/release.yml || fail ".forgejo/workflows/release.yml missing required cross-release step: $dep"
   done
   if grep -q 'sed.*\"id\"' .forgejo/workflows/release.yml; then

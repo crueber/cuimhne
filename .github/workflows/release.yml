@@ -91,6 +91,8 @@ jobs:
           </dict>
           </plist>
           EOF
+          codesign --force --deep --sign - "dist/Cuimhne.app"
+          codesign --verify --deep --strict --verbose=2 "dist/Cuimhne.app"
           (cd dist && ditto -c -k --sequesterRsrc --keepParent Cuimhne.app "cuimhne-${VERSION}-macos-arm64.zip")
       - name: Package Linux (amd64)
         if: runner.os == 'Linux'

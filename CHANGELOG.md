@@ -4,6 +4,10 @@ All notable changes to **Cuimhne** will be documented in this file.
 
 ## [Unreleased]
 
+## [v0.1.3] - 2026-12-01
+
+- **macOS `.app` bundle signing:** Ad-hoc-signed the complete `Cuimhne.app` bundle (sealing `_CodeSignature/CodeResources` and binding `Info.plist`) using native `codesign --force --deep --sign -` on GitHub macOS runners and SHA-256-pinned `rcodesign` (`apple-codesign` 0.29.0) on Forgejo Linux cross-builds so `codesign --verify --deep --strict` passes cleanly instead of triggering macOS Gatekeeper's "damaged" error.
+
 ## [v0.1.2] - 2026-12-01
 
 - **Windows CI & release fix:** Closed open vault handles in `internal/app` test cleanup (`t.Cleanup(a.LockVault)`) so `t.TempDir()` removal succeeds on Windows, and made `scripts/check-leaks.sh` Windows Git Bash compatible (`python` fallback, `cygpath -m`, POSIX path normalization).
