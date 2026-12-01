@@ -448,3 +448,70 @@ test('renderSyncModal exposes Automatic Updates opt-out toggle and Download & In
   installBtn.listeners.click({});
   assert.equal(installClicked, true);
 });
+
+test('formatRelativeSync uses singular and plural units properly', async () => {
+  const { formatRelativeSync } = await import('../src/components/modals.js');
+  const now = 1_750_000_000_000;
+  assert.equal(formatRelativeSync(0, now), 'Never');
+  assert.equal(formatRelativeSync(now - 30_000, now), 'Just now');
+  assert.equal(formatRelativeSync(now - 60_000, now), '1 min ago');
+  assert.equal(formatRelativeSync(now - 5 * 60_000, now), '5 mins ago');
+  assert.equal(formatRelativeSync(now - 3_600_000, now), '1 hour ago');
+  assert.equal(formatRelativeSync(now - 8 * 3_600_000, now), '8 hours ago');
+});
+
+test('createSyncModal refreshes sources list after RebuildIndexes succeeds', async () => {
+  installMockDOM();
+  const { createSyncModal } = await import('../src/components/modalControllers.js');
+
+  const findAll = (node, pred, out = []) => {
+    if (pred(node)) out.push(node);
+    for (const ch of node.children || []) findAll(ch, pred, out);
+    return out;
+  };
+
+  let rebuilt = false;
+  let refreshedAtlas = false;
+  const state = {
+    signalStatus: { detected: false, detectedPath: '' },
+    sources: [
+      { id: 's1', label: 'Signal Desktop', sourceType: 'signal_desktop', osPlatform: 'macos', messageCount: 10, lastSyncedAt: 1000 },
+      { id: 's2', label: 'Signal Desktop', sourceType: 'signal_desktop', osPlatform: 'macos', messageCount: 10, lastSyncedAt: 2000 },
+    ],
+    syncProgress: null,
+    syncBusy: false,
+    modalBanner: null,
+    confirmDeleteSourceId: '',
+    importPassphraseMode: false,
+    pendingImportPath: '',
+    updateSettings: { autoUpdateEnabled: true, currentVersion: 'v0.1.7', lastUpdateCheckAt: 0 },
+    updateInfo: null,
+    updateBusy: false,
+  };
+  const modal = createSyncModal({
+    state,
+    ipc: {
+      RebuildIndexes: async () => {
+        rebuilt = true;
+      },
+      ListSources: async () => [
+        { id: 's2', label: 'Signal Desktop', sourceType: 'signal_desktop', osPlatform: 'macos', messageCount: 10, lastSyncedAt: 2000 },
+      ],
+    },
+    onRenderModal: () => {},
+    onReloadWorkspace: async () => {},
+    onRefreshAtlas: async () => {
+      refreshedAtlas = true;
+    },
+    onUpdateBanner: () => {},
+  });
+
+  const rebuildBtn = findAll(modal, (n) => n.tagName === 'BUTTON' && n.flattenText().includes('Rebuild FTS5'))[0];
+  assert.ok(rebuildBtn, 'expected Rebuild FTS5 button');
+  await rebuildBtn.listeners.click({});
+
+  assert.equal(rebuilt, true);
+  assert.equal(refreshedAtlas, true);
+  assert.equal(state.sources.length, 1, 'RebuildIndexes must refresh state.sources in place');
+  assert.equal(state.sources[0].id, 's2');
+});

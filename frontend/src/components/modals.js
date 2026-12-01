@@ -3,12 +3,18 @@ import { attachModalFocusTrap, el, formatBytes, formatCount, svgIcon } from '../
 const CLOSE_PATH = 'M18 6L6 18 M6 6l12 12';
 const TRASH_PATH = 'M3 6h18 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2 M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6';
 
-function formatRelativeSync(ms) {
+export function formatRelativeSync(ms, nowMs = Date.now()) {
   if (!ms) return 'Never';
-  const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+  const diffSec = Math.max(0, Math.floor((nowMs - ms) / 1000));
   if (diffSec < 60) return 'Just now';
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)} mins ago`;
-  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} hours ago`;
+  if (diffSec < 3600) {
+    const mins = Math.floor(diffSec / 60);
+    return `${mins} ${mins === 1 ? 'min' : 'mins'} ago`;
+  }
+  if (diffSec < 86400) {
+    const hours = Math.floor(diffSec / 3600);
+    return `${hours} ${hours === 1 ? 'hour' : 'hours'} ago`;
+  }
   return new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 

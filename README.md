@@ -5,7 +5,7 @@
 <p align="center"><strong>Explore, search, and archive your Signal history locally — one 52-week Activity Atlas at a time.</strong></p>
 
 <p align="center">
-  A fast, 100% offline, encrypted desktop app for Windows, macOS, and Linux. Your conversations never leave your machine.
+  A fast, local-first, encrypted desktop app for Windows, macOS, and Linux — works 100% offline with an optional daily update check. Your conversations never leave your machine.
 </p>
 
 <p align="center">
@@ -75,7 +75,7 @@ Download the latest release for your OS from **[GitHub Releases](https://github.
 | Platform | Download | First launch |
 |---|---|---|
 | **Windows (amd64)** | `cuimhne-*-windows-amd64.zip` | Unzip and run `cuimhne.exe`. If SmartScreen appears, choose **More info → Run anyway** (unsigned build; uses built-in Windows WebView2). |
-| **macOS (Apple Silicon)** | `cuimhne-*-macos-arm64.zip` | Unzip and move `Cuimhne.app` to Applications. Right-click **Cuimhne.app → Open → Open** (or run `xattr -dr com.apple.quarantine Cuimhne.app`). |
+| **macOS (Apple Silicon)** | `cuimhne-*-macos-arm64.zip` | Unzip and move `Cuimhne.app` to Applications. Open `Cuimhne.app`; if Gatekeeper prompts, choose **System Settings → Privacy & Security → Open Anyway** (or run `xattr -dr com.apple.quarantine Cuimhne.app`). |
 | **Linux (amd64)** | `cuimhne-*-linux-amd64.tar.gz` | Extract and run `./cuimhne`. Requires GTK 3 / WebKit2GTK and a Secret Service keyring (GNOME Keyring or KWallet) for Signal sync or keyring mode. |
 
 Every release ships with `SHA256SUMS.txt` so you can verify your download before launching.

@@ -1,6 +1,6 @@
 /* Cuimhne GitHub Pages marketing site.
  * Uses Cuimhne's own Activity Atlas dark-slate tokens (#0F1117, #161B22, #3A76F0, #22D3EE, #F59E0B).
- * Zero external requests, zero scripts, zero horizontal overflow, responsive mobile-to-desktop.
+ * Zero external frameworks or trackers, progressive-enhancement OS download detection, responsive mobile-to-desktop.
  */
 
 :root {
@@ -223,6 +223,32 @@ kbd {
   justify-content: center;
   gap: 12px;
   flex-wrap: wrap;
+}
+.cta__sub {
+  margin: 12px 0 0;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.cta__sub a {
+  color: var(--muted);
+  text-decoration: underline;
+  text-decoration-color: var(--rule-strong);
+  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+.cta__sub a:hover {
+  color: var(--fg);
+  text-decoration-color: var(--cyan);
+}
+.card__dl {
+  margin: 12px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.card__dl a {
+  text-decoration: none;
+}
+.card__dl a:hover {
+  text-decoration: underline;
 }
 .say {
   margin: 18px 0 0;

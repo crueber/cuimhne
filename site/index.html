@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cuimhne — Explore, search, and archive your Signal history locally</title>
-<meta name="description" content="Cuimhne is a fast, 100% offline, encrypted desktop app for viewing, searching, and archiving Signal chat history across Windows, macOS, and Linux.">
+<meta name="description" content="Cuimhne is a fast, local-first, encrypted desktop app for viewing, searching, and archiving Signal chat history across Windows, macOS, and Linux — works 100% offline with an optional daily update check.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://crueber.github.io/cuimhne/">
 <meta property="og:title" content="Cuimhne — Your Signal history, mapped">
@@ -14,8 +14,9 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="img/icon.png" type="image/png">
 <link rel="stylesheet" href="site.css">
+<script src="download.js" defer></script>
 </head>
-<body>
+<body data-latest-version="__CUIMHNE_VERSION__">
 
 <header class="top">
   <div class="wrap top__row">
@@ -28,7 +29,7 @@
       <a href="#keys">Keyboard</a>
       <a href="#security">Security</a>
       <a href="#install">Install</a>
-      <a class="btn btn--small" href="https://github.com/crueber/cuimhne/releases/latest">Download</a>
+      <a class="btn btn--small" data-download-nav href="https://github.com/crueber/cuimhne/releases/latest">Download</a>
     </nav>
   </div>
 </header>
@@ -44,11 +45,12 @@
       <h1>Your Signal history, <span class="hl">mapped</span>.</h1>
       <p class="lede">Cuimhne turns years of Signal conversations across all your machines into a single encrypted,
         searchable <strong>Activity Atlas</strong> on your own computer. Pinpoint any day, drag across a whole week,
-        or search 100,000 messages in milliseconds — completely offline.</p>
+        or search 100,000 messages in milliseconds — local-first, works 100% offline, with an optional daily update check.</p>
       <div class="cta">
-        <a class="btn btn--big" href="https://github.com/crueber/cuimhne/releases/latest">Download Cuimhne</a>
+        <a class="btn btn--big" data-download-cta href="https://github.com/crueber/cuimhne/releases/latest">Download Now</a>
         <a class="btn btn--big btn--ghost" href="https://github.com/crueber/cuimhne">View on GitHub</a>
       </div>
+      <p class="cta__sub"><a href="https://github.com/crueber/cuimhne/releases/latest" data-releases-link>GitHub Releases (all platforms &amp; SHA-256 checksums)</a></p>
       <p class="say"><em>Cuimhne</em> is Irish for &ldquo;memory&rdquo; or &ldquo;remembrance&rdquo;. Say it
         <strong>KIV-neh</strong> <span class="ipa">/ˈkɪvʲnʲə/</span>.</p>
     </div>
@@ -300,16 +302,20 @@
           <h3>Windows (amd64)</h3>
           <p>Unzip and run <span class="mono">cuimhne.exe</span>. Uses built-in WebView2 and DPAPI. If SmartScreen
             appears on unsigned builds, choose <strong>More info &rarr; Run anyway</strong>.</p>
+          <p class="card__dl"><a data-platform-download="windows" href="https://github.com/crueber/cuimhne/releases/latest">Download for Windows &darr;</a></p>
         </article>
         <article class="card">
           <h3>macOS (Apple Silicon)</h3>
-          <p>Unzip <span class="mono">Cuimhne.app</span> into Applications. First launch: right-click
-            <strong>Cuimhne.app &rarr; Open &rarr; Open</strong> (or clear quarantine with <span class="mono">xattr</span>).</p>
+          <p>Unzip <span class="mono">Cuimhne.app</span> into Applications. Open <span class="mono">Cuimhne.app</span>; if
+            Gatekeeper prompts, choose <strong>System Settings &rarr; Privacy &amp; Security &rarr; Open Anyway</strong>
+            (or run <span class="mono">xattr -dr com.apple.quarantine Cuimhne.app</span>).</p>
+          <p class="card__dl"><a data-platform-download="macos" href="https://github.com/crueber/cuimhne/releases/latest">Download for macOS &darr;</a></p>
         </article>
         <article class="card">
           <h3>Linux (amd64)</h3>
           <p>Extract and run <span class="mono">./cuimhne</span>. Uses GTK&nbsp;3 / WebKit2GTK and Secret Service
             (GNOME Keyring or KWallet) for Signal sync and keyring mode.</p>
+          <p class="card__dl"><a data-platform-download="linux" href="https://github.com/crueber/cuimhne/releases/latest">Download for Linux &darr;</a></p>
         </article>
       </div>
     </div>
@@ -322,9 +328,10 @@
         <h2>Keep your conversations.<br>Own your history.</h2>
         <p>Free, local-first, encrypted, and open source under the MIT license.</p>
         <div class="cta">
-          <a class="btn btn--big btn--invert" href="https://github.com/crueber/cuimhne/releases/latest">Download Cuimhne</a>
+          <a class="btn btn--big btn--invert" data-download-cta href="https://github.com/crueber/cuimhne/releases/latest">Download Now</a>
           <a class="btn btn--big btn--ghost" href="https://github.com/crueber/cuimhne">Star on GitHub</a>
         </div>
+        <p class="cta__sub"><a href="https://github.com/crueber/cuimhne/releases/latest" data-releases-link>GitHub Releases (all platforms &amp; SHA-256 checksums)</a></p>
       </div>
     </div>
   </section>

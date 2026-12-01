@@ -83,10 +83,15 @@ for f in build/appicon.png build/darwin/iconfile.icns build/windows/icon.ico bui
 done
 for wf in .github/workflows/release.yml scripts/publish/release.yml; do
   [ -e "$wf" ] || continue
-  for asset in iconfile.icns cuimhne.rc cuimhne.desktop attest-build-provenance goreleaser-cross-toolchains rcodesign CodeResources "shell: bash" "-buildvcs=false" "GH_REPO"; do
+  for asset in iconfile.icns cuimhne.rc cuimhne.desktop attest-build-provenance goreleaser-cross-toolchains rcodesign CodeResources "shell: bash" "-buildvcs=false" "GH_REPO" "render-release-notes.sh"; do
     grep -q -- "$asset" "$wf" || fail "$wf does not include $asset"
   done
 done
+need scripts/render-release-notes.sh
+NOTES_OUT=$(bash scripts/render-release-notes.sh v0.1.7 CHANGELOG.md)
+if ! printf '%s\n' "$NOTES_OUT" | grep -q '### Highlights'; then
+  fail "scripts/render-release-notes.sh did not produce Highlights section"
+fi
 for wf in .github/workflows/*.yml scripts/publish/*.yml; do
   [ -e "$wf" ] || continue
   if grep -q 'macos-latest' "$wf"; then

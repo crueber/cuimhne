@@ -157,6 +157,9 @@ export function createSyncModal({ state, ipc, onRenderModal, onReloadWorkspace, 
       onRenderModal();
       try {
         await ipc.RebuildIndexes();
+        if (typeof ipc.ListSources === 'function') {
+          state.sources = (await ipc.ListSources()) || [];
+        }
         state.modalBanner = { kind: 'success', text: 'FTS5 search and daily activity heatmap indexes rebuilt.' };
         await onRefreshAtlas();
       } catch (err) {

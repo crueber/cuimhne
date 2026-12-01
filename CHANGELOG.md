@@ -4,6 +4,12 @@ All notable changes to **Cuimhne** will be documented in this file.
 
 ## [Unreleased]
 
+## [v0.1.8] - 2026-12-01
+
+- **OS-aware direct Download Now on static site:** Added progressive-enhancement OS detection (`site/download.js`, version-baked via `scripts/site/build.sh`) so the GitHub Pages hero button and platform cards link directly to the matching macOS/Windows/Linux release binary, with a GitHub Releases & SHA-256 checksums link underneath.
+- **Sync modal polish:** Fixed singular/plural relative sync timestamps (`1 hour ago`, `1 min ago`) and refreshed Loaded Archives immediately after clicking **Rebuild FTS5 & Heatmap Indexes**.
+- **Docs & standardized release notes:** Updated macOS Sequoia/Tahoe launch steps and local-first offline phrasing in `README.md` and `site/index.html`, and added `scripts/render-release-notes.sh` so every GitHub Release includes feature highlights, `CHANGELOG.md` notes, provenance verification instructions, and first-launch guidance.
+
 ## [v0.1.7] - 2026-12-01
 
 - **GitHub `publish` job repo context fix:** Added `GH_REPO: ${{ github.repository }}` and explicit `--repo "$GITHUB_REPOSITORY"` flags on `gh release` commands in `.github/workflows/release.yml` and `scripts/publish/release.yml` (guarded in `scripts/check-repo.sh`) so release publication succeeds without a `.git` checkout in the `publish` job.
