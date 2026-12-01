@@ -4,6 +4,10 @@ All notable changes to **Cuimhne** will be documented in this file.
 
 ## [Unreleased]
 
+## [v0.1.2] - 2026-12-01
+
+- **Windows CI & release fix:** Closed open vault handles in `internal/app` test cleanup (`t.Cleanup(a.LockVault)`) so `t.TempDir()` removal succeeds on Windows, and made `scripts/check-leaks.sh` Windows Git Bash compatible (`python` fallback, `cygpath -m`, POSIX path normalization).
+
 ## [v0.1.1] - 2026-12-01
 
 - **Vault lifecycle & cryptographic erasure:** `CreateVault` now initializes into a temp DB before atomic rename (never deleting a pre-existing database); `DeleteVault` atomically renames the vault aside first (rolling back on pre-write failure), performs O(1) cryptographic erasure of `vault.meta.json` and the SQLCipher header (handling `0444` read-only files), deletes the OS keyring entry before directory removal, and surfaces non-`NotFound` keyring errors; enforced minimum 8-character passphrase policy (`ErrWeakPassphrase`) and checked all SQLite parameter binds across `internal/store`.

@@ -12,6 +12,7 @@ import (
 func TestDeleteVaultViaSymlinkClosesActiveStore(t *testing.T) {
 	root := t.TempDir()
 	a := New(root)
+	t.Cleanup(func() { _ = a.LockVault() })
 
 	status, err := a.CreateVault("SymlinkVault", "", "pass-sym-123")
 	if err != nil {
@@ -38,6 +39,7 @@ func TestDeleteVaultRefusesOutsideDataRootAndRootItself(t *testing.T) {
 	root := t.TempDir()
 	outside := t.TempDir()
 	a := New(root)
+	t.Cleanup(func() { _ = a.LockVault() })
 	a.setEnforcePickerPaths(true)
 
 	// Even if a directory outside dataRoot is picker-authorized and contains a real vault,
@@ -64,6 +66,7 @@ func TestPickerPathConfinementBlocksArbitraryPaths(t *testing.T) {
 	root := t.TempDir()
 	outside := t.TempDir()
 	a := New(root)
+	t.Cleanup(func() { _ = a.LockVault() })
 	a.setEnforcePickerPaths(true)
 	facade := NewIPCFacade(a)
 

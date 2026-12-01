@@ -54,6 +54,7 @@ func TestAppVaultLifecycleQueriesPreviewAndDelete(t *testing.T) {
 	root := t.TempDir()
 	kr := newTestKeyring()
 	a := NewWithKeyring(root, kr)
+	t.Cleanup(func() { _ = a.LockVault() })
 
 	// Create vault with passphrase.
 	status, err := a.CreateVault("Personal Archive", "", "test-passphrase-123")

@@ -15,7 +15,15 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-python3 - "$STRICT_PUBLIC" "$PRIVATE_HOST" "$TARGET" <<'PY'
+PY=python3
+if ! command -v python3 >/dev/null 2>&1 || ! python3 -c "import sys" >/dev/null 2>&1; then
+  PY=python
+fi
+if [ -n "$TARGET" ] && command -v cygpath >/dev/null 2>&1; then
+  TARGET="$(cygpath -m "$TARGET")"
+fi
+
+"$PY" - "$STRICT_PUBLIC" "$PRIVATE_HOST" "$TARGET" <<'PY'
 import os, re, subprocess, sys
 
 strict_public = sys.argv[1] == "1"
@@ -28,10 +36,10 @@ if target:
         dirs[:] = [d for d in dirs if d != ".git"]
         for fn in fnames:
             files.append(os.path.join(root, fn))
-    rel = lambda p: os.path.relpath(p, target)
+    rel = lambda p: os.path.relpath(p, target).replace("\\", "/")
 else:
     files = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
-    rel = lambda p: p
+    rel = lambda p: p.replace("\\", "/")
 
 # Assemble detector patterns dynamically so this script scans itself with zero self-exemption.
 forbidden_ext = re.compile(
