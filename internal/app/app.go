@@ -19,6 +19,7 @@ import (
 	"github.com/crueber/cuimhne/internal/export"
 	"github.com/crueber/cuimhne/internal/ingest"
 	"github.com/crueber/cuimhne/internal/store"
+	"github.com/crueber/cuimhne/internal/updater"
 )
 
 // ErrVaultLocked is returned by any protected operation invoked while the vault is locked.
@@ -51,6 +52,9 @@ type App struct {
 	appVersion         string
 	enforcePickerPaths bool
 	allowedPaths       map[string]struct{}
+	updater            *updater.Client
+	lastUpdateResult   *updater.CheckResult
+	updateCancel       context.CancelFunc
 }
 
 // New creates a new App bound to the given data root (or the OS default if empty).
@@ -71,6 +75,7 @@ func NewWithKeyring(dataRoot string, kr store.Keyring) *App {
 		keyring:      kr,
 		appVersion:   AppVersion,
 		allowedPaths: make(map[string]struct{}),
+		updater:      updater.NewClient(AppVersion),
 	}
 	a.authorizePath(dataRoot)
 	return a
@@ -170,11 +175,19 @@ func (a *App) Startup(ctx context.Context) {
 	if sig := ingest.DetectLocalSignal("", false); sig.DetectedPath != "" {
 		a.authorizePath(sig.DetectedPath)
 	}
+	a.startUpdateLoop(ctx)
 }
 
 // Shutdown is invoked by Wails when the desktop window closes.
-// It unconditionally locks the vault and zeroes in-memory keys.
+// It unconditionally locks the vault, cancels background update checks, and zeroes in-memory keys.
 func (a *App) Shutdown(_ context.Context) {
+	a.mu.Lock()
+	cancel := a.updateCancel
+	a.updateCancel = nil
+	a.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
 	_ = a.LockVault()
 }
 

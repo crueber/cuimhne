@@ -394,3 +394,57 @@ test('formatImportBanner and renderSyncModal render partial-failure warnings wit
   assert.equal(successNodes.length, 0, 'partial failure banner must NOT render with success-banner class');
   assert.ok(warnNodes[0].flattenText().includes('2 failed files'));
 });
+
+test('renderSyncModal exposes Automatic Updates opt-out toggle and Download & Install control', async () => {
+  installMockDOM();
+  const { renderSyncModal } = await import('../src/components/modals.js');
+
+  let toggledVal = null;
+  let installClicked = false;
+  const modal = renderSyncModal({
+    signalStatus: { detected: false, detectedPath: '' },
+    sources: [],
+    syncProgress: null,
+    syncBusy: false,
+    banner: null,
+    confirmDeleteSourceId: '',
+    importPassphraseMode: false,
+    pendingImportPath: '',
+    updateSettings: { autoUpdateEnabled: true, currentVersion: 'v0.1.3', lastUpdateCheckAt: 0 },
+    updateInfo: { currentVersion: 'v0.1.3', latestVersion: 'v0.2.0', updateAvailable: true },
+    updateBusy: false,
+    onClose: () => {},
+    onSyncNow: () => {},
+    onPickImportFolder: () => {},
+    onPickImportFile: () => {},
+    onConfirmImportWithPassphrase: () => {},
+    onCancelImportPassphrase: () => {},
+    onRequestDeleteSource: () => {},
+    onCancelDeleteSource: () => {},
+    onConfirmDeleteSource: () => {},
+    onRebuildIndexes: () => {},
+    onToggleAutoUpdate: (v) => {
+      toggledVal = v;
+    },
+    onCheckUpdates: () => {},
+    onInstallUpdate: () => {
+      installClicked = true;
+    },
+  });
+
+  const findAll = (node, pred, out = []) => {
+    if (pred(node)) out.push(node);
+    for (const ch of node.children || []) findAll(ch, pred, out);
+    return out;
+  };
+  const cb = findAll(modal, (n) => n.tagName === 'INPUT' && n.getAttribute('type') === 'checkbox')[0];
+  assert.ok(cb, 'expected Automatic Updates opt-out checkbox');
+  cb.checked = false;
+  cb.listeners.change({ target: cb });
+  assert.equal(toggledVal, false, 'unchecking Automatic Updates must invoke onToggleAutoUpdate(false)');
+
+  const installBtn = findAll(modal, (n) => n.tagName === 'BUTTON' && n.flattenText().includes('Download & Install v0.2.0'))[0];
+  assert.ok(installBtn, 'expected Download & Install button when updateAvailable is true');
+  installBtn.listeners.click({});
+  assert.equal(installClicked, true);
+});

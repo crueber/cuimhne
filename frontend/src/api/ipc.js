@@ -57,6 +57,10 @@ export async function initIPC() {
       ExportArchive: (req) => wailsApp.ExportArchive(req),
       PickDirectory: (title) => wailsApp.PickDirectory(title),
       PickArchiveFile: (title) => wailsApp.PickArchiveFile(title),
+      GetUpdateSettings: () => wailsApp.GetUpdateSettings(),
+      SetAutoUpdateEnabled: (enabled) => wailsApp.SetAutoUpdateEnabled(enabled),
+      CheckForUpdates: (force) => wailsApp.CheckForUpdates(Boolean(force)),
+      InstallUpdate: () => wailsApp.InstallUpdate(),
     };
     return cachedClient;
   }

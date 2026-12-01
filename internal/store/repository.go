@@ -29,20 +29,43 @@ func bindStmt(stmt *sqlcipher.Stmt, args ...any) error {
 }
 
 // UpsertSource creates or updates a sync/import source record.
+// For local Signal Desktop syncs (source_type="signal_desktop") without an explicit ID,
+// reuses any existing source matching (source_type, label, os_platform) so repeated
+// "Sync Now" runs update the existing entry instead of creating duplicate Loaded Archives.
 func (s *Store) UpsertSource(src Source) (Source, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
 		return Source{}, errors.New("store is closed")
 	}
-	if src.ID == "" {
-		src.ID = NewULID()
-	}
 	if src.LastSyncedAt == 0 {
 		src.LastSyncedAt = time.Now().UTC().UnixMilli()
 	}
 	if src.OSPlatform == "" {
 		src.OSPlatform = "unknown"
+	}
+	if src.ID == "" && src.SourceType == "signal_desktop" && strings.TrimSpace(src.Label) != "" {
+		q, _, qErr := s.db.Prepare(`
+			SELECT id FROM sources
+			WHERE source_type = ? AND label = ? AND os_platform = ?
+			ORDER BY last_synced_at DESC, id DESC
+			LIMIT 1
+		`)
+		if qErr != nil {
+			return Source{}, qErr
+		}
+		if err := bindStmt(q, src.SourceType, src.Label, src.OSPlatform); err != nil {
+			return Source{}, err
+		}
+		if q.Step() {
+			src.ID = q.ColumnText(0)
+		}
+		if err := q.Finalize(); err != nil {
+			return Source{}, err
+		}
+	}
+	if src.ID == "" {
+		src.ID = NewULID()
 	}
 	stmt, _, err := s.db.Prepare(`
 		INSERT INTO sources (id, label, source_type, os_platform, last_synced_at, message_count)
@@ -529,6 +552,41 @@ func (s *Store) InsertMessagesBatch(sourceID string, msgs []IncomingMessage) (in
 			senderKey = m.SenderID
 		}
 		dedup := ComputeDedupHash(convKey, senderKey, m.SentAtMs, m.Body)
+		legacyDedup := computeLegacyDedupHash(convKey, senderKey, m.SentAtMs, m.Body)
+
+		// If an existing row still carries the legacy NUL-delimited dedup_hash, upgrade it
+		// in place to the canonical hash (or merge provenance/attachments into it) instead
+		// of inserting a duplicate row.
+		existingLegacyID, err := s.querySingleInt64("SELECT COALESCE((SELECT id FROM messages WHERE dedup_hash = ? LIMIT 1), 0)", legacyDedup)
+		if err != nil {
+			return rollback(err)
+		}
+		if existingLegacyID > 0 {
+			existingCanonicalID, err := s.querySingleInt64("SELECT COALESCE((SELECT id FROM messages WHERE dedup_hash = ? LIMIT 1), 0)", dedup)
+			if err != nil {
+				return rollback(err)
+			}
+			targetID := existingCanonicalID
+			if targetID == 0 {
+				if err := s.execBound("UPDATE messages SET dedup_hash = ? WHERE id = ?", dedup, existingLegacyID); err != nil {
+					return rollback(err)
+				}
+				targetID = existingLegacyID
+			}
+			skipped++
+			if err := s.execBound(`
+				INSERT OR IGNORE INTO message_sources (message_id, source_id, seen_at)
+				VALUES (?, ?, ?)
+			`, targetID, sourceID, nowMs); err != nil {
+				return rollback(err)
+			}
+			for _, att := range m.Attachments {
+				if err := s.insertAttachmentInTx(targetID, att); err != nil {
+					return rollback(err)
+				}
+			}
+			continue
+		}
 
 		rowInserted, msgID, err := s.insertSingleMessageInTx(sourceID, m, localDate, localHour, dedup, nowMs)
 		if err != nil {
@@ -1606,14 +1664,23 @@ func (s *Store) QueryExportData(filter ExportFilter) ([]ConversationSummary, map
 }
 
 // RebuildIndexes reconstructs daily_activity, messages_fts, conversation stats,
-// and source message counts solely from canonical messages rows.
+// and source message counts solely from canonical messages rows, after reconciling
+// any duplicate signal_desktop sources or legacy NUL-delimited dedup_hash rows.
 func (s *Store) RebuildIndexes() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
 		return errors.New("store is closed")
 	}
+	return s.reconcileLegacyDedupAndSourcesLocked()
+}
+
+func (s *Store) reconcileLegacyDedupAndSourcesLocked() error {
 	if err := s.db.Exec("BEGIN IMMEDIATE"); err != nil {
+		return err
+	}
+	if err := s.reconcileLegacyDedupAndSourcesInTxLocked(); err != nil {
+		_ = s.db.Exec("ROLLBACK")
 		return err
 	}
 	if err := s.rebuildIndexesInTxLocked(); err != nil {
@@ -1625,6 +1692,161 @@ func (s *Store) RebuildIndexes() error {
 		return err
 	}
 	return s.updateMessageCountHintLocked()
+}
+
+func (s *Store) reconcileLegacyDedupAndSourcesInTxLocked() error {
+	// 1. Merge duplicate signal_desktop sources sharing (source_type, label, os_platform),
+	//    keeping the most recently synced ID.
+	type srcRow struct {
+		id, label, osPlatform string
+	}
+	qSrc, _, err := s.db.Prepare(`
+		SELECT id, label, os_platform
+		FROM sources
+		WHERE source_type = 'signal_desktop'
+		ORDER BY last_synced_at DESC, id DESC
+	`)
+	if err != nil {
+		return err
+	}
+	keepByKey := make(map[string]string)
+	var dupSources []struct{ dupID, keepID string }
+	for qSrc.Step() {
+		r := srcRow{id: qSrc.ColumnText(0), label: qSrc.ColumnText(1), osPlatform: qSrc.ColumnText(2)}
+		key := r.label + "\x00" + r.osPlatform
+		if keepID, ok := keepByKey[key]; ok {
+			dupSources = append(dupSources, struct{ dupID, keepID string }{dupID: r.id, keepID: keepID})
+		} else {
+			keepByKey[key] = r.id
+		}
+	}
+	if err := qSrc.Finalize(); err != nil {
+		return err
+	}
+	for _, d := range dupSources {
+		if err := s.execBound(`
+			INSERT OR IGNORE INTO message_sources (message_id, source_id, seen_at)
+			SELECT message_id, ?, seen_at FROM message_sources WHERE source_id = ?
+		`, d.keepID, d.dupID); err != nil {
+			return err
+		}
+		if err := s.execBound("UPDATE messages SET source_id = ? WHERE source_id = ?", d.keepID, d.dupID); err != nil {
+			return err
+		}
+		if err := s.execBound("DELETE FROM sources WHERE id = ?", d.dupID); err != nil {
+			return err
+		}
+	}
+
+	// 2. Upgrade or merge legacy NUL-delimited dedup_hash rows with cryptographic certainty:
+	//    only rows whose stored dedup_hash literally equals the legacy NUL hash are touched.
+	type msgScan struct {
+		id         int64
+		convID     string
+		convUUID   string
+		senderID   string
+		senderUUID string
+		sentAtMs   int64
+		isOutgoing bool
+		body       string
+		dedupHash  string
+	}
+	qMsg, _, err := s.db.Prepare(`
+		SELECT m.id, m.conversation_id, COALESCE(conv_ct.signal_uuid, ''),
+		       COALESCE(m.sender_id, ''), COALESCE(send_ct.signal_uuid, ''),
+		       m.sent_at_ms, m.is_outgoing, m.body, m.dedup_hash
+		FROM messages m
+		JOIN conversations c ON c.id = m.conversation_id
+		JOIN contacts conv_ct ON conv_ct.id = c.contact_id
+		LEFT JOIN contacts send_ct ON send_ct.id = m.sender_id
+		ORDER BY m.id ASC
+	`)
+	if err != nil {
+		return err
+	}
+	var allMsgs []msgScan
+	byHash := make(map[string]int64)
+	for qMsg.Step() {
+		ms := msgScan{
+			id:         qMsg.ColumnInt64(0),
+			convID:     qMsg.ColumnText(1),
+			convUUID:   qMsg.ColumnText(2),
+			senderID:   qMsg.ColumnText(3),
+			senderUUID: qMsg.ColumnText(4),
+			sentAtMs:   qMsg.ColumnInt64(5),
+			isOutgoing: qMsg.ColumnInt(6) != 0,
+			body:       qMsg.ColumnText(7),
+			dedupHash:  qMsg.ColumnText(8),
+		}
+		allMsgs = append(allMsgs, ms)
+		byHash[ms.dedupHash] = ms.id
+	}
+	if err := qMsg.Finalize(); err != nil {
+		return err
+	}
+
+	for _, ms := range allMsgs {
+		convKey := ms.convUUID
+		if convKey == "" {
+			convKey = ms.convID
+		}
+		var senderKey string
+		if ms.isOutgoing {
+			senderKey = "self"
+		} else if ms.senderUUID != "" {
+			senderKey = ms.senderUUID
+		} else if ms.senderID != "" {
+			senderKey = ms.senderID
+		} else {
+			senderKey = convKey
+		}
+
+		canonical := ComputeDedupHash(convKey, senderKey, ms.sentAtMs, ms.body)
+		if ms.dedupHash == canonical {
+			continue
+		}
+
+		// Match exact pre-v0.1.0 NUL-delimited hash (plus uppercase-ACI variant from early builds).
+		isLegacy := ms.dedupHash == computeLegacyDedupHash(convKey, senderKey, ms.sentAtMs, ms.body)
+		if !isLegacy && strings.HasPrefix(convKey, "aci:") {
+			upperConv := "aci:" + strings.ToUpper(strings.TrimPrefix(convKey, "aci:"))
+			upperSender := senderKey
+			if strings.HasPrefix(senderKey, "aci:") {
+				upperSender = "aci:" + strings.ToUpper(strings.TrimPrefix(senderKey, "aci:"))
+			}
+			isLegacy = ms.dedupHash == computeLegacyDedupHash(upperConv, upperSender, ms.sentAtMs, ms.body) ||
+				ms.dedupHash == ComputeDedupHash(upperConv, upperSender, ms.sentAtMs, ms.body)
+		}
+		if !isLegacy {
+			continue
+		}
+
+		if keepID, exists := byHash[canonical]; exists && keepID != ms.id {
+			if err := s.execBound(`
+				INSERT OR IGNORE INTO message_sources (message_id, source_id, seen_at)
+				SELECT ?, source_id, seen_at FROM message_sources WHERE message_id = ?
+			`, keepID, ms.id); err != nil {
+				return err
+			}
+			if err := s.execBound("UPDATE OR IGNORE attachments SET message_id = ? WHERE message_id = ?", keepID, ms.id); err != nil {
+				return err
+			}
+			if err := s.execBound("UPDATE messages SET quote_msg_id = ? WHERE quote_msg_id = ?", keepID, ms.id); err != nil {
+				return err
+			}
+			if err := s.execBound("DELETE FROM messages WHERE id = ?", ms.id); err != nil {
+				return err
+			}
+			delete(byHash, ms.dedupHash)
+		} else {
+			if err := s.execBound("UPDATE messages SET dedup_hash = ? WHERE id = ?", canonical, ms.id); err != nil {
+				return err
+			}
+			delete(byHash, ms.dedupHash)
+			byHash[canonical] = ms.id
+		}
+	}
+	return nil
 }
 
 func (s *Store) rebuildIndexesInTxLocked() error {

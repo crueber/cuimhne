@@ -83,9 +83,15 @@ for f in build/appicon.png build/darwin/iconfile.icns build/windows/icon.ico bui
 done
 for wf in .github/workflows/release.yml scripts/publish/release.yml; do
   [ -e "$wf" ] || continue
-  for asset in iconfile.icns cuimhne.rc cuimhne.desktop attest-build-provenance "codesign --force --deep --sign -"; do
+  for asset in iconfile.icns cuimhne.rc cuimhne.desktop attest-build-provenance goreleaser-cross-toolchains rcodesign CodeResources; do
     grep -q "$asset" "$wf" || fail "$wf does not include $asset"
   done
+done
+for wf in .github/workflows/*.yml scripts/publish/*.yml; do
+  [ -e "$wf" ] || continue
+  if grep -q 'macos-latest' "$wf"; then
+    fail "$wf must not require a GitHub macos-latest runner (use Linux osxcross + rcodesign)"
+  fi
 done
 
 # Verify Forgejo CI installs Go and Wails Linux desktop dev headers on its node:20-bookworm runner.

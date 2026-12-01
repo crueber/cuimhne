@@ -4,6 +4,14 @@ All notable changes to **Cuimhne** will be documented in this file.
 
 ## [Unreleased]
 
+## [v0.1.4] - 2026-12-01
+
+- **Signal Desktop re-sync & legacy dedup repair (migration `0004`):** Fixed `UpsertSource` to reuse existing local `signal_desktop` source rows on repeated **Sync Now** runs instead of creating duplicate Loaded Archive entries; added migration `0004_dedup_normalization.sql` + automatic pre-migration backup reconciliation that merges duplicate `signal_desktop` sources, upgrades legacy pre-v0.1.0 NUL-delimited `dedup_hash` rows, eliminates duplicate messages and media attachments across the hash format upgrade, and rebuilds FTS5/heatmap/link indexes.
+- **Daily GitHub auto-updater with opt-out:** Added `internal/updater` with a strictly allow-listed HTTPS client (`api.github.com`, `github.com`, `*.githubusercontent.com`), 24-hour check cadence (default on, persistent opt-out in `<dataRoot>/settings.json` via **Sync → Automatic Updates**), in-app update banner with one-click **Download & Install**, mandatory constant-time SHA-256 verification against `SHA256SUMS.txt`, safe root-contained extraction, atomic binary / macOS `.app` bundle replacement, and relaunch.
+- **Full-bleed macOS app icon:** Regenerated `build/darwin/iconfile.icns` and `build/appicon.png` as a seamless full-bleed 1024×1024 opaque dark-slate canvas so macOS applies its native squircle mask edge-to-edge without an outer frame.
+- **Real application screenshots & search topbar fix:** Replaced all wireframe mockups in `README.md`, `site/`, and `docs/images/` with real screenshots captured from the live Cuimhne UI, and fixed topbar search heading/year-tab updates during in-place search queries.
+- **Linux-hosted macOS releases on GitHub Actions:** Replaced `macos-latest` runners in GitHub CI and release workflows with Linux `osxcross` + SHA-256-pinned `rcodesign` cross-builds (`ubuntu-22.04` + `goreleaser-cross-toolchains:v0.2.2`), eliminating macOS runner queue failures.
+
 ## [v0.1.3] - 2026-12-01
 
 - **macOS `.app` bundle signing:** Ad-hoc-signed the complete `Cuimhne.app` bundle (sealing `_CodeSignature/CodeResources` and binding `Info.plist`) using native `codesign --force --deep --sign -` on GitHub macOS runners and SHA-256-pinned `rcodesign` (`apple-codesign` 0.29.0) on Forgejo Linux cross-builds so `codesign --verify --deep --strict` passes cleanly instead of triggering macOS Gatekeeper's "damaged" error.

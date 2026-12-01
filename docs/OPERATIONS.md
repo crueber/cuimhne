@@ -24,6 +24,7 @@ Cuimhne provides first-class support for **Windows**, **macOS**, and **Linux**, 
 - **Backup:** Back up Cuimhne's encrypted data directory (`vault.meta.json`, `cuimhne.db`, and `blobs/`). Because the store is encrypted at rest, backups are safe to store offline or on external media.
 - **Restore:** Restore the backed-up data directory to the configured path and unlock with your passphrase.
 - **Deletion:** Individual synced sources (and their source-owned messages + unreferenced blobs) or any vault subdirectory inside Cuimhne's default vault folder (`dataRoot`, verified via `vault.meta.json`) can be deleted from the UI with explicit confirmation through `internal/app` -> `internal/store`. External vault folders opened via **Open Another Folder…** outside `dataRoot` are never deleted in-app and must be removed manually via the OS file manager.
+- **Automatic Updates & Opt-Out:** By default, Cuimhne checks GitHub Releases (`crueber/cuimhne`) once every 24 hours over an allow-listed HTTPS client and surfaces an in-app **Download & Install** banner when a newer version is available (verifying the downloaded archive against `SHA256SUMS.txt` before atomically replacing the app and restarting). Uncheck **Automatic Updates** in **Data Sources & Signal Sync** (persisted in `<dataRoot>/settings.json`) to opt out completely for strictly offline operation.
 - **Index Rebuild:** If FTS5 or heatmap caches ever drift, rebuild them from canonical message rows without re-ingesting Signal Desktop.
 
 ## 4. Verification & Release Checklist

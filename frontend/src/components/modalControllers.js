@@ -18,7 +18,7 @@ export function formatImportBanner(res, prefix = 'Imported') {
   };
 }
 
-export function createSyncModal({ state, ipc, onRenderModal, onReloadWorkspace, onRefreshAtlas }) {
+export function createSyncModal({ state, ipc, onRenderModal, onReloadWorkspace, onRefreshAtlas, onUpdateBanner }) {
   return renderSyncModal({
     signalStatus: state.signalStatus,
     sources: state.sources,
@@ -28,6 +28,9 @@ export function createSyncModal({ state, ipc, onRenderModal, onReloadWorkspace, 
     confirmDeleteSourceId: state.confirmDeleteSourceId,
     importPassphraseMode: state.importPassphraseMode,
     pendingImportPath: state.pendingImportPath,
+    updateSettings: state.updateSettings,
+    updateInfo: state.updateInfo,
+    updateBusy: state.updateBusy,
     onClose: () => {
       state.activeModal = null;
       onRenderModal();
@@ -160,6 +163,65 @@ export function createSyncModal({ state, ipc, onRenderModal, onReloadWorkspace, 
         state.modalBanner = { kind: 'error', text: String(err && err.message ? err.message : err) };
       } finally {
         state.syncBusy = false;
+        onRenderModal();
+      }
+    },
+    onToggleAutoUpdate: async (enabled) => {
+      state.updateBusy = true;
+      onRenderModal();
+      try {
+        state.updateSettings = await ipc.SetAutoUpdateEnabled(Boolean(enabled));
+        state.modalBanner = {
+          kind: 'success',
+          text: enabled
+            ? 'Automatic daily GitHub update checks enabled.'
+            : 'Automatic update checks disabled (offline-only mode).',
+        };
+      } catch (err) {
+        state.modalBanner = { kind: 'error', text: String(err && err.message ? err.message : err) };
+      } finally {
+        state.updateBusy = false;
+        onRenderModal();
+      }
+    },
+    onCheckUpdates: async () => {
+      state.updateBusy = true;
+      state.modalBanner = null;
+      onRenderModal();
+      try {
+        const res = await ipc.CheckForUpdates(true);
+        state.updateInfo = res;
+        state.updateDismissed = false;
+        if (onUpdateBanner) onUpdateBanner();
+        if (res.updateAvailable) {
+          state.modalBanner = {
+            kind: 'success',
+            text: `Cuimhne ${res.latestVersion} is available. Click "Download & Install" to verify SHA-256 and update.`,
+          };
+        } else {
+          state.modalBanner = {
+            kind: 'success',
+            text: res.latestVersion
+              ? `Cuimhne is up to date (${res.currentVersion}; latest release ${res.latestVersion}).`
+              : `Cuimhne is up to date (${res.currentVersion}).`,
+          };
+        }
+      } catch (err) {
+        state.modalBanner = { kind: 'error', text: String(err && err.message ? err.message : err) };
+      } finally {
+        state.updateBusy = false;
+        onRenderModal();
+      }
+    },
+    onInstallUpdate: async () => {
+      state.updateBusy = true;
+      state.modalBanner = { kind: 'success', text: 'Downloading release and verifying SHA-256 checksum…' };
+      onRenderModal();
+      try {
+        await ipc.InstallUpdate();
+      } catch (err) {
+        state.modalBanner = { kind: 'error', text: String(err && err.message ? err.message : err) };
+        state.updateBusy = false;
         onRenderModal();
       }
     },

@@ -342,6 +342,14 @@ func ComputeDedupHash(conversationKey, senderKey string, sentAtMs int64, body st
 	return hex.EncodeToString(h.Sum(nil))
 }
 
+// computeLegacyDedupHash computes the pre-v0.1.0 NUL-delimited SHA-256 so existing
+// vaults created before length-framed hashing are seamlessly upgraded and deduplicated.
+func computeLegacyDedupHash(conversationKey, senderKey string, sentAtMs int64, body string) string {
+	h := sha256.New()
+	_, _ = fmt.Fprintf(h, "%s\x00%s\x00%d\x00%s", conversationKey, senderKey, sentAtMs, body)
+	return hex.EncodeToString(h.Sum(nil))
+}
+
 func isValidSHA256Hex(s string) bool {
 	if len(s) != 64 {
 		return false

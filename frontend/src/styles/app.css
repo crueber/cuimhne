@@ -1220,6 +1220,17 @@ mark.hit-mark {
   margin-top: 3px;
 }
 
+#modal-root {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+}
+
+#modal-root > .modal-backdrop {
+  pointer-events: auto;
+}
+
 /* --- Modals (Data Sources & Export & Confirmations) --- */
 .modal-backdrop {
   position: fixed;
@@ -1461,6 +1472,27 @@ mark.hit-mark {
   padding: 10px 12px;
   font-size: 12.5px;
   line-height: 1.45;
+}
+
+.update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: var(--space-2) var(--space-4) 0;
+  padding: 8px 12px;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-size: 12.5px;
+}
+
+.update-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
 }
 
 .fatal-ipc-card {

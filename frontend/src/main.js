@@ -76,6 +76,12 @@ const state = {
   },
   exportEstimate: null,
   exportBusy: false,
+
+  // Auto-updates (daily GitHub Releases check, opt-out)
+  updateSettings: { autoUpdateEnabled: true, currentVersion: 'dev', lastUpdateCheckAt: 0 },
+  updateInfo: null,
+  updateBusy: false,
+  updateDismissed: false,
 };
 
 let searchTimer = null;
@@ -133,10 +139,23 @@ async function bootstrap() {
     state.syncProgress = p;
     renderModal();
   });
+  ipc.onEvent('cuimhne:update-available', (info) => {
+    state.updateInfo = info;
+    state.updateDismissed = false;
+    if (state.vaultStatus.unlocked) {
+      updateAtlasSlots({ update: true });
+    }
+    if (state.activeModal === 'sync') {
+      renderModal();
+    }
+  });
 
   try {
     state.vaultStatus = await ipc.GetVaultStatus();
     state.vaults = (await ipc.ListVaults()) || [];
+    if (typeof ipc.GetUpdateSettings === 'function') {
+      state.updateSettings = await ipc.GetUpdateSettings();
+    }
   } catch (err) {
     state.unlockError = String(err && err.message ? err.message : err);
   }
@@ -246,13 +265,37 @@ async function refreshBottomTab() {
   }
 }
 
+function syncTopbarTitleAndYear() {
+  if (!atlasSlots) return;
+  const conv = activeConversation();
+  const searchOn = isSearchActive();
+  const titleEl = atlasSlots.topbarHost.querySelector('.topbar-title');
+  if (titleEl) {
+    titleEl.textContent =
+      searchOn && state.allChatsMode
+        ? `Search Results: "${state.searchQuery.trim()}"`
+        : state.allChatsMode
+          ? 'All Chats'
+          : (conv && conv.title) || 'Cuimhne Activity Atlas';
+  }
+  const yearBtns = atlasSlots.topbarHost.querySelectorAll('.year-tab');
+  for (const btn of yearBtns) {
+    const isSel = Number(btn.textContent) === state.selectedYear;
+    btn.className = `year-tab${isSel ? ' active' : ''}`;
+    btn.setAttribute('aria-selected', isSel ? 'true' : 'false');
+  }
+}
+
 async function runSearch() {
   const gen = ++searchGen;
   const q = state.searchQuery.trim();
   if (!q) {
     state.searchResponse = null;
     await refreshBottomTab();
-    if (gen === searchGen) updateAtlasSlots({ chips: true, heatmap: true, bottom: true, error: true });
+    if (gen === searchGen) {
+      syncTopbarTitleAndYear();
+      updateAtlasSlots({ chips: true, heatmap: true, bottom: true, error: true });
+    }
     return;
   }
   const scopeConvId = state.allChatsMode ? '' : state.selectedConversationId;
@@ -277,6 +320,7 @@ async function runSearch() {
     if (gen !== searchGen) return;
     state.workspaceError = String(err && err.message ? err.message : err);
   }
+  syncTopbarTitleAndYear();
   updateAtlasSlots({ chips: true, heatmap: true, bottom: true, error: true });
 }
 
@@ -310,6 +354,9 @@ async function openSyncModal() {
   state.pendingImportPath = '';
   state.signalStatus = await ipc.DetectLocalSignal();
   state.sources = (await ipc.ListSources()) || [];
+  if (typeof ipc.GetUpdateSettings === 'function') {
+    state.updateSettings = await ipc.GetUpdateSettings();
+  }
   renderModal();
 }
 
@@ -548,16 +595,71 @@ function buildBottomPanels(searchOn) {
   return { header, body };
 }
 
+function buildUpdateBanner() {
+  if (!state.updateInfo || !state.updateInfo.updateAvailable || state.updateDismissed) {
+    return null;
+  }
+  return el(
+    'div',
+    { className: 'update-banner', role: 'status' },
+    el(
+      'span',
+      {},
+      `Cuimhne ${state.updateInfo.latestVersion} is available (current: ${state.updateInfo.currentVersion}). SHA-256 verified from GitHub Releases.`
+    ),
+    el(
+      'div',
+      { className: 'update-banner-actions' },
+      el(
+        'button',
+        {
+          type: 'button',
+          className: 'btn btn-primary',
+          style: 'padding:4px 10px;font-size:12px;',
+          disabled: state.updateBusy,
+          onClick: async () => {
+            state.updateBusy = true;
+            updateAtlasSlots({ update: true });
+            try {
+              await ipc.InstallUpdate();
+            } catch (err) {
+              state.workspaceError = String(err && err.message ? err.message : err);
+              state.updateBusy = false;
+              updateAtlasSlots({ update: true, error: true });
+            }
+          },
+        },
+        state.updateBusy ? 'Installing…' : 'Download & Install'
+      ),
+      el(
+        'button',
+        {
+          type: 'button',
+          className: 'btn btn-secondary',
+          style: 'padding:4px 8px;font-size:12px;',
+          disabled: state.updateBusy,
+          onClick: () => {
+            state.updateDismissed = true;
+            updateAtlasSlots({ update: true });
+          },
+        },
+        'Later'
+      )
+    )
+  );
+}
+
 function mountAtlasShell() {
   const sidebarHost = el('div', { style: 'display:contents;' });
   const topbarHost = el('div', { style: 'display:contents;' });
+  const updateHost = el('div', { style: 'display:contents;' });
   const errorHost = el('div', { style: 'display:contents;' });
   const chipsHost = el('div', { style: 'display:contents;' });
   const heatmapHost = el('div', { style: 'display:contents;' });
   const bottomPanel = el('section', { className: 'bottom-panel' });
-  const mainCol = el('main', { className: 'atlas-main' }, topbarHost, errorHost, chipsHost, heatmapHost, bottomPanel);
+  const mainCol = el('main', { className: 'atlas-main' }, topbarHost, updateHost, errorHost, chipsHost, heatmapHost, bottomPanel);
   const shell = el('div', { className: 'atlas-shell' }, sidebarHost, mainCol);
-  atlasSlots = { shell, sidebarHost, topbarHost, errorHost, chipsHost, heatmapHost, bottomPanel };
+  atlasSlots = { shell, sidebarHost, topbarHost, updateHost, errorHost, chipsHost, heatmapHost, bottomPanel };
   root.replaceChildren(shell);
 }
 
@@ -568,7 +670,7 @@ function updateAtlasSlots(dirty = {}) {
   }
   if (!atlasSlots) {
     mountAtlasShell();
-    dirty = { sidebar: true, topbar: true, error: true, chips: true, heatmap: true, bottom: true };
+    dirty = { sidebar: true, topbar: true, update: true, error: true, chips: true, heatmap: true, bottom: true };
   }
   const conv = activeConversation();
   const searchOn = isSearchActive();
@@ -578,6 +680,10 @@ function updateAtlasSlots(dirty = {}) {
   }
   if (dirty.topbar) {
     atlasSlots.topbarHost.replaceChildren(buildTopbarPanel(conv, searchOn));
+  }
+  if (dirty.update) {
+    const upd = buildUpdateBanner();
+    atlasSlots.updateHost.replaceChildren(...(upd ? [upd] : []));
   }
   if (dirty.error) {
     const banner = state.workspaceError
@@ -606,6 +712,7 @@ function renderActiveModal() {
       onRenderModal: renderModal,
       onReloadWorkspace: loadUnlockedWorkspace,
       onRefreshAtlas: refreshAtlasData,
+      onUpdateBanner: () => updateAtlasSlots({ update: true }),
     });
   }
   if (state.activeModal === 'export') {

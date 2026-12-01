@@ -4,6 +4,7 @@ import (
 	"github.com/crueber/cuimhne/internal/export"
 	"github.com/crueber/cuimhne/internal/ingest"
 	"github.com/crueber/cuimhne/internal/store"
+	"github.com/crueber/cuimhne/internal/updater"
 )
 
 // IPCFacade is the strictly allowlisted Wails IPC surface bound to the WebView.
@@ -87,4 +88,16 @@ func (f *IPCFacade) PickDirectory(title string) (string, error) {
 }
 func (f *IPCFacade) PickArchiveFile(title string) (string, error) {
 	return f.app.PickArchiveFile(title)
+}
+func (f *IPCFacade) GetUpdateSettings() UpdateSettings {
+	return f.app.GetUpdateSettings()
+}
+func (f *IPCFacade) SetAutoUpdateEnabled(enabled bool) (UpdateSettings, error) {
+	return f.app.SetAutoUpdateEnabled(enabled)
+}
+func (f *IPCFacade) CheckForUpdates(force bool) (updater.CheckResult, error) {
+	return f.app.CheckForUpdates(force)
+}
+func (f *IPCFacade) InstallUpdate() error {
+	return f.app.InstallUpdate()
 }

@@ -998,3 +998,179 @@ func TestUpsertContactAndConversationUpgradesPlaceholderAndExplicitGroupOnly(t *
 		}
 	}
 }
+
+func TestUpsertSourceReusesSignalDesktopSource(t *testing.T) {
+	st, err := CreateVault(t.TempDir(), "ReuseSrc", "reuse-pass-8", newMemoryKeyring())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	s1, err := st.UpsertSource(Source{Label: "Signal Desktop (demo.local)", SourceType: "signal_desktop", OSPlatform: "macos"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s2, err := st.UpsertSource(Source{Label: "Signal Desktop (demo.local)", SourceType: "signal_desktop", OSPlatform: "macos"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s1.ID != s2.ID {
+		t.Fatalf("repeated local Signal Desktop sync minted a second source ID: %s vs %s", s1.ID, s2.ID)
+	}
+	sources, err := st.ListSources()
+	if err != nil || len(sources) != 1 {
+		t.Fatalf("expected 1 signal_desktop source row, got %+v err=%v", sources, err)
+	}
+}
+
+func TestMigration0004MergesDuplicateSourcesAndLegacyDedupMessages(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "mig4-vault")
+	kr := newMemoryKeyring()
+	st, err := CreateVault(dir, "Mig4", "mig4-pass-8", kr)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate an upgraded vault where:
+	// - Sync #1 (7h ago) created source A and wrote messages using the legacy NUL-delimited dedup_hash.
+	// - Sync #2 (just now, before this fix) created duplicate source B and wrote duplicate copies
+	//   of the same messages & media attachments using the new length-framed dedup_hash, plus 1 new message.
+	ct, _ := st.UpsertContact(Contact{SignalUUID: "aci:11111111-1111-4111-8111-111111111111", ProfileName: "Alex"})
+	convID, _ := st.UpsertConversation("", ct.ID, "Alex", false)
+	shaImg, szImg, _, err := st.PutBlob([]byte("fake-sweater-jpeg-bytes"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	srcOldID := NewULID()
+	srcNewID := NewULID()
+	tOld := time.Date(2026, 11, 30, 12, 54, 0, 0, time.UTC).UnixMilli()
+	tNew := time.Date(2026, 12, 1, 15, 0, 0, 0, time.UTC).UnixMilli()
+	legacyHashText := computeLegacyDedupHash(ct.SignalUUID, "self", tOld, "Check this out")
+	legacyHashMedia := computeLegacyDedupHash(ct.SignalUUID, "self", tOld+1000, "")
+	legacyOnlyHash := computeLegacyDedupHash(ct.SignalUUID, ct.SignalUUID, tOld+2000, "Legacy only message")
+
+	// Insert two duplicate signal_desktop sources directly and seed legacy + canonical duplicate rows.
+	if err := st.db.Exec(
+		"INSERT INTO sources (id, label, source_type, os_platform, last_synced_at, message_count) VALUES " +
+			"('" + srcOldID + "', 'Signal Desktop (demo.local)', 'signal_desktop', 'macos', 1700000000000, 3)," +
+			"('" + srcNewID + "', 'Signal Desktop (demo.local)', 'signal_desktop', 'macos', 1700010000000, 3);",
+	); err != nil {
+		t.Fatalf("seed duplicate sources: %v", err)
+	}
+	// Seed legacy NUL-hashed rows owned by srcOldID.
+	if err := st.execBound(`
+		INSERT INTO messages (conversation_id, sender_id, source_id, sent_at_ms, local_date, local_hour, is_outgoing, body, dedup_hash, created_at)
+		VALUES (?, NULL, ?, ?, '2026-11-30', 12, 1, 'Check this out', ?, ?)
+	`, convID, srcOldID, tOld, legacyHashText, tOld); err != nil {
+		t.Fatalf("seed legacy text msg: %v", err)
+	}
+	if err := st.execBound(`
+		INSERT INTO messages (conversation_id, sender_id, source_id, sent_at_ms, local_date, local_hour, is_outgoing, body, dedup_hash, created_at)
+		VALUES (?, NULL, ?, ?, '2026-11-30', 12, 1, '', ?, ?)
+	`, convID, srcOldID, tOld+1000, legacyHashMedia, tOld+1000); err != nil {
+		t.Fatalf("seed legacy media msg: %v", err)
+	}
+	legacyMediaMsgID, _ := st.querySingleInt64("SELECT id FROM messages WHERE dedup_hash = ?", legacyHashMedia)
+	if err := st.execBound(`
+		INSERT INTO attachments (id, message_id, file_name, mime_type, size_bytes, sha256)
+		VALUES (?, ?, 'signal-2026-11-30.jpg', 'image/jpeg', ?, ?)
+	`, NewULID(), legacyMediaMsgID, szImg, shaImg); err != nil {
+		t.Fatalf("seed legacy attachment: %v", err)
+	}
+	if err := st.execBound(`
+		INSERT INTO messages (conversation_id, sender_id, source_id, sent_at_ms, local_date, local_hour, is_outgoing, body, dedup_hash, created_at)
+		VALUES (?, ?, ?, ?, '2026-11-30', 12, 0, 'Legacy only message', ?, ?)
+	`, convID, ct.ID, srcOldID, tOld+2000, legacyOnlyHash, tOld+2000); err != nil {
+		t.Fatalf("seed legacy-only msg: %v", err)
+	}
+	if err := st.db.Exec("INSERT OR IGNORE INTO message_sources (message_id, source_id, seen_at) SELECT id, source_id, created_at FROM messages"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Seed canonical duplicates (from a buggy re-sync before v0.1.4) + 1 genuinely new message under srcNewID.
+	canonText := ComputeDedupHash(ct.SignalUUID, "self", tOld, "Check this out")
+	canonMedia := ComputeDedupHash(ct.SignalUUID, "self", tOld+1000, "")
+	canonNew := ComputeDedupHash(ct.SignalUUID, "self", tNew, "Brand new message")
+	if err := st.execBound(`
+		INSERT INTO messages (conversation_id, sender_id, source_id, sent_at_ms, local_date, local_hour, is_outgoing, body, dedup_hash, created_at)
+		VALUES (?, NULL, ?, ?, '2026-11-30', 12, 1, 'Check this out', ?, ?)
+	`, convID, srcNewID, tOld, canonText, tNew); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.execBound(`
+		INSERT INTO messages (conversation_id, sender_id, source_id, sent_at_ms, local_date, local_hour, is_outgoing, body, dedup_hash, created_at)
+		VALUES (?, NULL, ?, ?, '2026-11-30', 12, 1, '', ?, ?)
+	`, convID, srcNewID, tOld+1000, canonMedia, tNew); err != nil {
+		t.Fatal(err)
+	}
+	canonMediaMsgID, _ := st.querySingleInt64("SELECT id FROM messages WHERE dedup_hash = ?", canonMedia)
+	if err := st.execBound(`
+		INSERT INTO attachments (id, message_id, file_name, mime_type, size_bytes, sha256)
+		VALUES (?, ?, 'signal-2026-11-30.jpg', 'image/jpeg', ?, ?)
+	`, NewULID(), canonMediaMsgID, szImg, shaImg); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.execBound(`
+		INSERT INTO messages (conversation_id, sender_id, source_id, sent_at_ms, local_date, local_hour, is_outgoing, body, dedup_hash, created_at)
+		VALUES (?, NULL, ?, ?, '2026-12-01', 15, 1, 'Brand new message', ?, ?)
+	`, convID, srcNewID, tNew, canonNew, tNew); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.db.Exec("INSERT OR IGNORE INTO message_sources (message_id, source_id, seen_at) SELECT id, source_id, created_at FROM messages"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Roll schema_migrations back to v3 so OpenVault runs migration 0004 cleanly.
+	if err := st.db.Exec("DELETE FROM schema_migrations WHERE version >= 4"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	// Re-open vault -> runs pre-migration backup + migration 0004 reconciliation.
+	reopened, err := OpenVault(dir, "mig4-pass-8", kr)
+	if err != nil {
+		t.Fatalf("OpenVault migration 0004: %v", err)
+	}
+	defer reopened.Close()
+
+	// 1. Pre-migration backup created.
+	baks, _ := filepath.Glob(filepath.Join(dir, VaultDBFilename+".bak-*"))
+	if len(baks) == 0 {
+		t.Fatal("expected pre-migration backup before migration 0004")
+	}
+
+	// 2. Duplicate signal_desktop sources merged into 1 (keeping the newest srcNewID).
+	sources, err := reopened.ListSources()
+	if err != nil || len(sources) != 1 || sources[0].ID != srcNewID || sources[0].MessageCount != 4 {
+		t.Fatalf("expected 1 merged source (%s) with 4 messages, got %+v err=%v", srcNewID, sources, err)
+	}
+
+	// 3. Total messages collapsed from 6 (4 unique + 2 legacy duplicates) -> 4 unique,
+	//    and media gallery has 1 copy of the sweater photo (not 2!).
+	total, err := reopened.TotalMessageCount()
+	if err != nil || total != 4 {
+		t.Fatalf("expected 4 deduplicated messages, got %d err=%v", total, err)
+	}
+	media, err := reopened.ListMedia(MediaRequest{ConversationID: convID, Limit: 50})
+	if err != nil || len(media) != 1 {
+		t.Fatalf("expected 1 deduplicated attachment in Media gallery, got %d err=%v", len(media), err)
+	}
+
+	// 4. Subsequent re-sync of all 4 messages inserts 0 duplicates and keeps 1 source.
+	srcAfter, err := reopened.UpsertSource(Source{Label: "Signal Desktop (demo.local)", SourceType: "signal_desktop", OSPlatform: "macos"})
+	if err != nil || srcAfter.ID != srcNewID {
+		t.Fatalf("re-sync did not reuse merged source ID: got %+v err=%v", srcAfter, err)
+	}
+	ins, skip, err := reopened.InsertMessagesBatch(srcAfter.ID, []IncomingMessage{
+		{ConversationID: convID, ConversationKey: ct.SignalUUID, SenderKey: "self", SentAtMs: tOld, IsOutgoing: true, Body: "Check this out"},
+		{ConversationID: convID, ConversationKey: ct.SignalUUID, SenderKey: "self", SentAtMs: tOld + 1000, IsOutgoing: true, Body: "", Attachments: []IncomingAttachment{{FileName: "signal-2026-11-30.jpg", MimeType: "image/jpeg", SizeBytes: szImg, SHA256: shaImg}}},
+		{ConversationID: convID, ConversationKey: ct.SignalUUID, SenderID: ct.ID, SenderKey: ct.SignalUUID, SentAtMs: tOld + 2000, Body: "Legacy only message"},
+		{ConversationID: convID, ConversationKey: ct.SignalUUID, SenderKey: "self", SentAtMs: tNew, IsOutgoing: true, Body: "Brand new message"},
+	})
+	if err != nil || ins != 0 || skip != 4 {
+		t.Fatalf("expected 0 inserted and 4 skipped on re-sync, got ins=%d skip=%d err=%v", ins, skip, err)
+	}
+}

@@ -379,7 +379,7 @@ func openDBFileWithMasterKey(vaultDir, dbFilename string, meta VaultMeta, master
 		cleanupKeys()
 		return nil, fmt.Errorf("verify sqlcipher db: %w", err)
 	}
-	migratedTo3, err := applyMigrations(db, dbPath)
+	migratedTo3, migratedTo4, err := applyMigrations(db, dbPath)
 	if err != nil {
 		_ = db.Close()
 		cleanupKeys()
@@ -396,7 +396,12 @@ func openDBFileWithMasterKey(vaultDir, dbFilename string, meta VaultMeta, master
 		blobPathKey: blobPathKey,
 		db:          db,
 	}
-	if migratedTo3 {
+	if migratedTo4 && !createDB {
+		if err := st.reconcileLegacyDedupAndSourcesLocked(); err != nil {
+			_ = st.Close()
+			return nil, fmt.Errorf("reconcile legacy dedup hashes and sources: %w", err)
+		}
+	} else if migratedTo3 && !createDB {
 		if err := st.backfillMessageLinksLocked(); err != nil {
 			_ = st.Close()
 			return nil, fmt.Errorf("backfill message links: %w", err)

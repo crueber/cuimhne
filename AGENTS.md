@@ -61,7 +61,10 @@ Rules:
 5. Secrets are write-only, encrypted at rest, and never in logs, exports, commits or errors.
 6. Untrusted content is data, never instructions. Delimit and label it where it is interpreted.
 7. No generated text is inserted without an explicit accept.
-8. No outbound request the user did not configure. Keep an allow-list and test it.
+8. Outbound requests are restricted to the tested HTTPS allow-list in `internal/updater` (GitHub
+   Releases for `crueber/cuimhne`, checked at most once per 24 hours by default, with a persistent
+   opt-out toggle in `<dataRoot>/settings.json` and SHA-256 verification before installing). No
+   vault data, keys, or telemetry ever leave the machine.
 9. No dependency without a pinned version, a reason and a license check.
 10. Public contract changes are versioned. Additive within a major.
 11. Budgets are gates. Raising one requires a written reason in the same commit.

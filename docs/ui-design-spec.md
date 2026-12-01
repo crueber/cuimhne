@@ -44,7 +44,7 @@ The app should:
 - **Typography:** Clean sans-serif UI with monospace timestamps and message counts.
 
 ### 3.1 Main View — Contacts, Heatmap & Transcript
-![Activity Atlas Main View](images/01-activity-atlas-main.jpg)
+![Activity Atlas Main View](images/01-activity-atlas-main.png)
 
 - **Left Sidebar (`Chat Histories`):**
   - Instant contact/group filter input at top.
@@ -58,7 +58,7 @@ The app should:
   - **Right-Edge Hourly Scrubber:** Vertical 24-hour (`00:00`–`23:00`) activity histogram for the selected day, allowing one-click jumping to specific hours when conversations spiked.
 
 ### 3.2 Search Mode & Hit Map
-![Activity Atlas Search Hit Map](images/02-search-hit-map.jpg)
+![Activity Atlas Search Hit Map](images/02-search-hit-map.png)
 
 - **Hit-Density Heatmap:** Typing a query transforms the 52-week grid into a **Search Hit Map**—non-matching days dim to near-black while days with matches glow amber-gold/cyan based on hit count, with a summary readout (e.g., `14 matches across 5 days`).
 - **Filter Chips & Query Syntax:**
@@ -69,7 +69,7 @@ The app should:
   - Results grouped by date header with highlighted keyword matches, attachment chips, and a **`Jump to context →`** action that opens the full chronological transcript at that exact message.
 
 ### 3.3 Media, Files & Links View
-![Activity Atlas Media and Files](images/03-media-files.jpg)
+![Activity Atlas Media and Files](images/03-media-files.png)
 
 - **Segmented Tabs:** `Transcript` | `Media & Files` | `Links` directly below the heatmap.
 - **Month-Grouped Gallery:** Shared images, PDFs, spreadsheets, and documents grouped under month headers (`October 2026`, `August 2026`) with thumbnails, filenames, file sizes, and dates.
@@ -77,7 +77,7 @@ The app should:
 - **View in Chat:** Hovering any attachment card exposes a **`View in chat`** action to jump directly to the surrounding conversation.
 
 ### 3.4 Data Sources & Signal Sync Modal
-![Activity Atlas Data Sources and Sync](images/04-data-sources-sync.jpg)
+![Activity Atlas Data Sources and Sync](images/04-data-sources-sync.png)
 
 - **Local Signal Desktop Card:**
   - Auto-detects the OS-specific Signal Desktop path and OS keychain/safeStorage unlock status.
@@ -88,20 +88,20 @@ The app should:
   - Deduplication by `(sender_id, sent_timestamp, body_hash)` ensures overlapping backups merge cleanly without duplicate messages.
 
 ### 3.5 Vault Lock / Unlock Screen
-![Cuimhne Vault Unlock Screen](images/05-vault-unlock.jpg)
+![Cuimhne Vault Unlock Screen](images/05-vault-unlock.png)
 
 - **Archive Selector:** Displays the active encrypted archive (`Personal Archive (cuimhne.db)`) and message count, with a quick link to create or open another archive.
 - **Passphrase Unlock:** Derives the Key-Encrypting Key via Argon2id over Wails IPC and unwraps the archive Master Key before SQLCipher or any blob is touched (see `docs/SCHEMA-AND-ENCRYPTION.md`).
 
 ### 3.6 Export from Archive Modal
-![Cuimhne Export Modal](images/06-export-modal.jpg)
+![Cuimhne Export Modal](images/06-export-modal.png)
 
 - **Scope:** Export `All Chats`, a specific contact, or a custom date range.
 - **Formats:** `Encrypted Cuimhne Bundle (.cuimhne)` for portable encrypted backups, plus `Readable HTML + Media`, `Markdown + Media`, and `JSON` for human or external consumption.
 - **Attachments & Destination:** Toggle to include decrypted attachments with live size estimate, plus native OS folder picker over Wails IPC.
 
 ### 3.7 All-Chats Global Search View
-![Activity Atlas All Chats Global Search](images/07-global-search.jpg)
+![Activity Atlas All Chats Global Search](images/07-global-search.png)
 
 - **All Chats Scope:** Selecting `All Chats` at the top of the left sidebar aggregates the 52-week Hit Map across every contact and group simultaneously (e.g., `9 matches across 4 contacts, 6 days`).
 - **Cross-Contact Results:** Results are grouped by contact + date with highlighted FTS5 snippets and a **`Jump to context →`** action that opens that contact's transcript at the exact message.

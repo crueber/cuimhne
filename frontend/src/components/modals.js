@@ -27,6 +27,9 @@ export function renderSyncModal({
   confirmDeleteSourceId,
   importPassphraseMode,
   pendingImportPath,
+  updateSettings,
+  updateInfo,
+  updateBusy,
   onClose,
   onSyncNow,
   onPickImportFile,
@@ -37,6 +40,9 @@ export function renderSyncModal({
   onConfirmDeleteSource,
   onCancelDeleteSource,
   onRebuildIndexes,
+  onToggleAutoUpdate,
+  onCheckUpdates,
+  onInstallUpdate,
 }) {
   const ks = (signalStatus && signalStatus.keychainStatus) || 'unavailable';
   const ksLabel =
@@ -194,6 +200,56 @@ export function renderSyncModal({
   }
 
   modalChildren.push(el('section', { className: 'modal-section' }, importSectionChildren));
+
+  const autoEnabled = updateSettings ? Boolean(updateSettings.autoUpdateEnabled) : true;
+  const curVer = (updateSettings && updateSettings.currentVersion) || 'dev';
+  let updateStatusLine = `Current version: ${curVer}`;
+  if (updateInfo && updateInfo.updateAvailable) {
+    updateStatusLine = `Update available: ${updateInfo.latestVersion} (current: ${curVer})`;
+  } else if (updateInfo && updateInfo.latestVersion) {
+    updateStatusLine = `Up to date (${curVer}; latest release: ${updateInfo.latestVersion})`;
+  }
+  const updateControls = [
+    el(
+      'button',
+      { type: 'button', className: 'btn btn-secondary', disabled: Boolean(updateBusy), onClick: () => onCheckUpdates && onCheckUpdates() },
+      updateBusy ? 'Checking…' : 'Check Now'
+    ),
+  ];
+  if (updateInfo && updateInfo.updateAvailable && onInstallUpdate) {
+    updateControls.push(
+      el(
+        'button',
+        { type: 'button', className: 'btn btn-primary', disabled: Boolean(updateBusy), onClick: () => onInstallUpdate() },
+        updateBusy ? 'Installing…' : `Download & Install ${updateInfo.latestVersion}`
+      )
+    );
+  }
+  modalChildren.push(
+    el(
+      'section',
+      { className: 'modal-section' },
+      el('h3', {}, 'Automatic Updates (GitHub Releases)'),
+      el(
+        'label',
+        { style: 'display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;' },
+        el('input', {
+          type: 'checkbox',
+          checked: autoEnabled,
+          disabled: Boolean(updateBusy),
+          onChange: (e) => onToggleAutoUpdate && onToggleAutoUpdate(Boolean(e.target.checked)),
+        }),
+        'Check GitHub Releases once a day automatically (downloads are SHA-256 verified before install)'
+      ),
+      el(
+        'div',
+        { style: 'display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;flex-wrap:wrap;' },
+        el('span', { style: 'font-size:12px;color:var(--text-secondary);' }, updateStatusLine),
+        el('div', { style: 'display:flex;gap:8px;' }, updateControls)
+      )
+    )
+  );
+
   modalChildren.push(
     el(
       'div',

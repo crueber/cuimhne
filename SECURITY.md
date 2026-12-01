@@ -4,7 +4,7 @@
 
 Cuimhne handles sensitive local Signal Desktop message databases, OS keychain/safeStorage key unwrapping, and exported chat archives.
 
-- All processing is strictly local and offline-first; no chat data or keys may leave the machine.
+- All chat processing is strictly local and offline-first; no chat data, metadata, telemetry, or keys ever leave the machine. The only outbound network request is an opt-out daily HTTPS check against GitHub Releases (`crueber/cuimhne`) enforced by a tested host/path allow-list in `internal/updater`, with mandatory SHA-256 verification against `SHA256SUMS.txt` before any update is installed.
 - Signal Desktop decryption keys are unwrapped in memory only and must never be written to logs, exports, error messages, or commits.
 - Untrusted message content and attachment filenames are treated strictly as data, never executable instructions or HTML.
 

@@ -61,8 +61,8 @@ func loadMigrations() ([]migrationFile, error) {
 
 // applyMigrations checks schema version compatibility, verifies checksums of applied migrations,
 // performs a WAL-checkpointed backup with pruning before applying pending migrations, and reports
-// whether migration 0003 was newly applied (triggering message_links backfill).
-func applyMigrations(db *sqlcipher.DB, dbPath string) (appliedV3 bool, err error) {
+// whether migrations 0003 or 0004 were newly applied.
+func applyMigrations(db *sqlcipher.DB, dbPath string) (appliedV3, appliedV4 bool, err error) {
 	if err := db.Exec(`
 		CREATE TABLE IF NOT EXISTS schema_migrations (
 			version    INTEGER PRIMARY KEY,
@@ -71,19 +71,19 @@ func applyMigrations(db *sqlcipher.DB, dbPath string) (appliedV3 bool, err error
 			sha256     TEXT NOT NULL DEFAULT ''
 		);
 	`); err != nil {
-		return false, fmt.Errorf("ensure schema_migrations: %w", err)
+		return false, false, fmt.Errorf("ensure schema_migrations: %w", err)
 	}
 
 	// Ensure sha256 column exists on vaults created prior to migration checksumming.
 	if err := ensureMigrationSHA256Column(db); err != nil {
-		return false, err
+		return false, false, err
 	}
 
 	applied := make(map[int]string) // version -> recorded sha256
 	maxApplied := 0
 	stmt, _, err := db.Prepare("SELECT version, COALESCE(sha256, '') FROM schema_migrations")
 	if err != nil {
-		return false, fmt.Errorf("query applied migrations: %w", err)
+		return false, false, fmt.Errorf("query applied migrations: %w", err)
 	}
 	for stmt.Step() {
 		v := stmt.ColumnInt(0)
@@ -93,12 +93,12 @@ func applyMigrations(db *sqlcipher.DB, dbPath string) (appliedV3 bool, err error
 		}
 	}
 	if err := stmt.Finalize(); err != nil {
-		return false, fmt.Errorf("finalize applied migrations: %w", err)
+		return false, false, fmt.Errorf("finalize applied migrations: %w", err)
 	}
 
 	migs, err := loadMigrations()
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	maxKnown := 0
 	knownByVer := make(map[int]migrationFile, len(migs))
@@ -111,30 +111,30 @@ func applyMigrations(db *sqlcipher.DB, dbPath string) (appliedV3 bool, err error
 
 	// Refuse to open a database whose schema is newer than this binary.
 	if maxApplied > maxKnown {
-		return false, fmt.Errorf("%w: db has v%d, binary supports up to v%d", ErrNewerSchema, maxApplied, maxKnown)
+		return false, false, fmt.Errorf("%w: db has v%d, binary supports up to v%d", ErrNewerSchema, maxApplied, maxKnown)
 	}
 
 	// Verify immutability of already-applied migrations via recorded SHA-256.
 	for ver, recorded := range applied {
 		known, ok := knownByVer[ver]
 		if !ok {
-			return false, fmt.Errorf("%w: unknown applied migration v%d", ErrNewerSchema, ver)
+			return false, false, fmt.Errorf("%w: unknown applied migration v%d", ErrNewerSchema, ver)
 		}
 		if recorded == "" {
 			// Backfill checksum once for legacy vaults created before checksum tracking.
 			upd, _, err := db.Prepare("UPDATE schema_migrations SET sha256 = ? WHERE version = ?")
 			if err != nil {
-				return false, err
+				return false, false, err
 			}
 			if err := bindStmt(upd, known.sha256, ver); err != nil {
-				return false, err
+				return false, false, err
 			}
 			upd.Step()
 			if err := upd.Finalize(); err != nil {
-				return false, err
+				return false, false, err
 			}
 		} else if recorded != known.sha256 {
-			return false, fmt.Errorf("%w: migration %s recorded=%s current=%s", ErrMigrationTampered, known.name, recorded, known.sha256)
+			return false, false, fmt.Errorf("%w: migration %s recorded=%s current=%s", ErrMigrationTampered, known.name, recorded, known.sha256)
 		}
 	}
 
@@ -145,53 +145,56 @@ func applyMigrations(db *sqlcipher.DB, dbPath string) (appliedV3 bool, err error
 		}
 	}
 	if len(pending) == 0 {
-		return false, nil
+		return false, false, nil
 	}
 
 	// If migrating an already-initialized database, verify integrity, checkpoint WAL,
 	// back up cuimhne.db with nanosecond uniqueness, and prune old backups.
 	if len(applied) > 0 {
 		if err := verifyIntegrity(db); err != nil {
-			return false, fmt.Errorf("pre-migration integrity check: %w", err)
+			return false, false, fmt.Errorf("pre-migration integrity check: %w", err)
 		}
 		_ = db.Exec("PRAGMA wal_checkpoint(TRUNCATE)")
 		if _, err := backupFile(dbPath); err != nil {
-			return false, fmt.Errorf("pre-migration backup: %w", err)
+			return false, false, fmt.Errorf("pre-migration backup: %w", err)
 		}
 		pruneOldBackups(dbPath, maxRetainedBackups)
 	}
 
 	for _, m := range pending {
 		if err := db.Exec("BEGIN IMMEDIATE"); err != nil {
-			return false, fmt.Errorf("begin migration %s: %w", m.name, err)
+			return false, false, fmt.Errorf("begin migration %s: %w", m.name, err)
 		}
 		if err := db.Exec(m.sql); err != nil {
 			_ = db.Exec("ROLLBACK")
-			return false, fmt.Errorf("execute migration %s: %w", m.name, err)
+			return false, false, fmt.Errorf("execute migration %s: %w", m.name, err)
 		}
 		ins, _, err := db.Prepare("INSERT INTO schema_migrations(version, name, applied_at, sha256) VALUES (?, ?, ?, ?)")
 		if err != nil {
 			_ = db.Exec("ROLLBACK")
-			return false, fmt.Errorf("prepare migration record %s: %w", m.name, err)
+			return false, false, fmt.Errorf("prepare migration record %s: %w", m.name, err)
 		}
 		if err := bindStmt(ins, m.version, m.name, time.Now().UTC().UnixMilli(), m.sha256); err != nil {
 			_ = db.Exec("ROLLBACK")
-			return false, fmt.Errorf("bind migration record %s: %w", m.name, err)
+			return false, false, fmt.Errorf("bind migration record %s: %w", m.name, err)
 		}
 		ins.Step()
 		if err := ins.Finalize(); err != nil {
 			_ = db.Exec("ROLLBACK")
-			return false, fmt.Errorf("record migration %s: %w", m.name, err)
+			return false, false, fmt.Errorf("record migration %s: %w", m.name, err)
 		}
 		if err := db.Exec("COMMIT"); err != nil {
 			_ = db.Exec("ROLLBACK")
-			return false, fmt.Errorf("commit migration %s: %w", m.name, err)
+			return false, false, fmt.Errorf("commit migration %s: %w", m.name, err)
 		}
-		if m.version == 3 {
+		switch m.version {
+		case 3:
 			appliedV3 = true
+		case 4:
+			appliedV4 = true
 		}
 	}
-	return appliedV3, nil
+	return appliedV3, appliedV4, nil
 }
 
 func ensureMigrationSHA256Column(db *sqlcipher.DB) error {

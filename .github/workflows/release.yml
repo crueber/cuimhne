@@ -15,8 +15,6 @@ jobs:
         include:
           - name: windows-amd64
             os: windows-latest
-          - name: macos-arm64
-            os: macos-latest
           - name: linux-amd64
             os: ubuntu-22.04
     runs-on: ${{ matrix.os }}
@@ -63,37 +61,6 @@ jobs:
           rm -f cmd/cuimhne/rsrc_windows_amd64.syso
           cp build/windows/icon.ico LICENSE NOTICE README.md dist/pkg/
           pwsh -Command "Compress-Archive -Path dist/pkg/* -DestinationPath dist/cuimhne-${VERSION}-windows-amd64.zip -Force"
-      - name: Package macOS (arm64 .app bundle)
-        if: runner.os == 'macOS'
-        shell: bash
-        env:
-          VERSION: ${{ github.ref_name }}
-        run: |
-          make build
-          mkdir -p "dist/Cuimhne.app/Contents/MacOS" "dist/Cuimhne.app/Contents/Resources"
-          cp bin/cuimhne "dist/Cuimhne.app/Contents/MacOS/cuimhne"
-          cp build/darwin/iconfile.icns "dist/Cuimhne.app/Contents/Resources/iconfile.icns"
-          cp LICENSE NOTICE "dist/Cuimhne.app/Contents/Resources/"
-          cat > "dist/Cuimhne.app/Contents/Info.plist" <<EOF
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>CFBundleName</key><string>Cuimhne</string>
-            <key>CFBundleDisplayName</key><string>Cuimhne</string>
-            <key>CFBundleIdentifier</key><string>io.github.crueber.cuimhne</string>
-            <key>CFBundleVersion</key><string>${VERSION#v}</string>
-            <key>CFBundleShortVersionString</key><string>${VERSION#v}</string>
-            <key>CFBundleExecutable</key><string>cuimhne</string>
-            <key>CFBundleIconFile</key><string>iconfile</string>
-            <key>CFBundlePackageType</key><string>APPL</string>
-            <key>NSHighResolutionCapable</key><true/>
-          </dict>
-          </plist>
-          EOF
-          codesign --force --deep --sign - "dist/Cuimhne.app"
-          codesign --verify --deep --strict --verbose=2 "dist/Cuimhne.app"
-          (cd dist && ditto -c -k --sequesterRsrc --keepParent Cuimhne.app "cuimhne-${VERSION}-macos-arm64.zip")
       - name: Package Linux (amd64)
         if: runner.os == 'Linux'
         shell: bash
@@ -113,8 +80,139 @@ jobs:
             dist/cuimhne-*.tar.gz
           if-no-files-found: error
 
+  build-macos:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    container:
+      image: ghcr.io/goreleaser/goreleaser-cross-toolchains:v0.2.2
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+      - name: Install Go, Node.js, and packaging tools
+        run: |
+          set -euo pipefail
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl zip file
+          GO_VERSION=$(awk '/^go / {print $2; exit}' go.mod)
+          curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" | tar -C /usr/local -xz
+          NODE_VERSION="20.19.0"
+          curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" \
+            | tar -C /usr/local --strip-components=1 -xJ
+          echo "/usr/local/go/bin" >> "$GITHUB_PATH"
+          echo "/usr/local/osxcross/bin" >> "$GITHUB_PATH"
+          /usr/local/go/bin/go version
+          node --version
+      - name: Cross-compile and sign macOS Apple Silicon (darwin/arm64 .app)
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          export PATH="/usr/local/go/bin:/usr/local/osxcross/bin:${PATH}"
+          npm --prefix frontend ci
+          make frontend-build
+
+          DARWIN_CC=""
+          if command -v oa64-clang >/dev/null 2>&1; then
+            DARWIN_CC=$(command -v oa64-clang)
+          else
+            for c in /usr/local/osxcross/bin/aarch64-apple-darwin*-clang; do
+              if [ -x "$c" ]; then
+                DARWIN_CC="$c"
+                break
+              fi
+            done
+          fi
+          [ -x "$DARWIN_CC" ] || { echo "osxcross arm64 compiler not found" >&2; exit 1; }
+
+          rm -rf dist
+          mkdir -p "dist/Cuimhne.app/Contents/MacOS" "dist/Cuimhne.app/Contents/Resources"
+
+          CLANG_RT=$(find /usr/local/osxcross /usr/lib -name 'libclang_rt.osx.a' 2>/dev/null | sed -n '1p' || true)
+          if [ -n "$CLANG_RT" ]; then
+            AVAIL_LDFLAGS="-L$(dirname "$CLANG_RT") -lclang_rt.osx"
+          else
+            DARWIN_AR=""
+            for a in /usr/local/osxcross/bin/aarch64-apple-darwin*-ar; do
+              if [ -x "$a" ]; then
+                DARWIN_AR="$a"
+                break
+              fi
+            done
+            [ -x "$DARWIN_AR" ] || { echo "osxcross arm64 ar not found" >&2; exit 1; }
+            rm -rf /tmp/darwin-avail && mkdir -p /tmp/darwin-avail
+            cat > /tmp/darwin-avail/avail.m <<'EOF'
+          #import <Foundation/Foundation.h>
+          #include <stdint.h>
+
+          int32_t __isPlatformVersionAtLeast(uint32_t Platform, uint32_t Major, uint32_t Minor, uint32_t Subminor) {
+              (void)Platform;
+              NSOperatingSystemVersion v = { (NSInteger)Major, (NSInteger)Minor, (NSInteger)Subminor };
+              return [[NSProcessInfo processInfo] isOperatingSystemAtLeastVersion:v] ? 1 : 0;
+          }
+          EOF
+            MACOSX_DEPLOYMENT_TARGET=13.0 OSXCROSS_NO_INCLUDE_PATH_WARNINGS=1 \
+              "$DARWIN_CC" -arch arm64 -x objective-c -c /tmp/darwin-avail/avail.m -o /tmp/darwin-avail/avail.o
+            "$DARWIN_AR" rcs /tmp/darwin-avail/libdarwin_avail.a /tmp/darwin-avail/avail.o
+            AVAIL_LDFLAGS="-L/tmp/darwin-avail -ldarwin_avail"
+          fi
+
+          MOD_PATH=$(awk '/^module / {print $2; exit}' go.mod)
+          MACOSX_DEPLOYMENT_TARGET=13.0 \
+          OSXCROSS_NO_INCLUDE_PATH_WARNINGS=1 \
+          CGO_ENABLED=1 \
+          GOOS=darwin \
+          GOARCH=arm64 \
+          CC="$DARWIN_CC" \
+          CGO_CPPFLAGS="-DSQLITE_ENABLE_FTS5 -DSQLITE_SECURE_DELETE" \
+          CGO_LDFLAGS="-framework UniformTypeIdentifiers ${AVAIL_LDFLAGS}" \
+            go build -trimpath -tags "desktop,production" \
+            -ldflags="-s -w -X ${MOD_PATH}/internal/app.AppVersion=${VERSION}" \
+            -o "dist/Cuimhne.app/Contents/MacOS/cuimhne" ./cmd/cuimhne
+
+          chmod +x "dist/Cuimhne.app/Contents/MacOS/cuimhne"
+          file "dist/Cuimhne.app/Contents/MacOS/cuimhne"
+          cp build/darwin/iconfile.icns "dist/Cuimhne.app/Contents/Resources/iconfile.icns"
+          cp LICENSE NOTICE "dist/Cuimhne.app/Contents/Resources/"
+          cat > "dist/Cuimhne.app/Contents/Info.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>Cuimhne</string>
+            <key>CFBundleDisplayName</key><string>Cuimhne</string>
+            <key>CFBundleIdentifier</key><string>io.github.crueber.cuimhne</string>
+            <key>CFBundleVersion</key><string>${VERSION#v}</string>
+            <key>CFBundleShortVersionString</key><string>${VERSION#v}</string>
+            <key>CFBundleExecutable</key><string>cuimhne</string>
+            <key>CFBundleIconFile</key><string>iconfile</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          EOF
+
+          RCODESIGN_VER="0.29.0"
+          RCODESIGN_SHA="dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002"
+          RCODESIGN_TGZ="/tmp/apple-codesign-${RCODESIGN_VER}.tar.gz"
+          curl -fsSL "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign/${RCODESIGN_VER}/apple-codesign-${RCODESIGN_VER}-x86_64-unknown-linux-musl.tar.gz" -o "$RCODESIGN_TGZ"
+          echo "${RCODESIGN_SHA}  ${RCODESIGN_TGZ}" | sha256sum -c -
+          rm -rf /tmp/rcodesign && mkdir -p /tmp/rcodesign
+          tar -xzf "$RCODESIGN_TGZ" -C /tmp/rcodesign
+          RCODESIGN_BIN=$(find /tmp/rcodesign -name rcodesign -type f | sed -n '1p')
+          [ -x "$RCODESIGN_BIN" ] || { echo "rcodesign binary not found" >&2; exit 1; }
+          "$RCODESIGN_BIN" sign "dist/Cuimhne.app"
+          test -s "dist/Cuimhne.app/Contents/_CodeSignature/CodeResources"
+
+          (cd dist && zip -qr "cuimhne-${VERSION}-macos-arm64.zip" Cuimhne.app)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cuimhne-macos-arm64
+          path: dist/cuimhne-*.zip
+          if-no-files-found: error
+
   publish:
-    needs: build
+    needs: [build, build-macos]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -149,7 +247,7 @@ jobs:
 
           **First launch notes (no Apple notarization / Windows Authenticode cert yet):**
           - **Windows:** SmartScreen -> *More info* -> *Run anyway* (requires WebView2, pre-installed on Windows 10/11).
-          - **macOS:** Right-click \`Cuimhne.app\` -> *Open* -> *Open* (or \`xattr -dr com.apple.quarantine Cuimhne.app\`).
+          - **macOS:** Open \`Cuimhne.app\` and if Gatekeeper prompts, choose **System Settings -> Privacy & Security -> Open Anyway** (or run \`xattr -dr com.apple.quarantine Cuimhne.app\`).
           - **Linux:** Extract and run \`./cuimhne\` (uses GTK3/WebKit2GTK and Secret Service / KWallet)."
           gh release upload "$GITHUB_REF_NAME" dist/* --clobber
           gh release edit "$GITHUB_REF_NAME" --draft=false

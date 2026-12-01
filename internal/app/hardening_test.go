@@ -128,6 +128,10 @@ func TestIPCFacadeSurfaceExcludesControlAndLifecycleMethods(t *testing.T) {
 		"ExportArchive":         true,
 		"PickDirectory":         true,
 		"PickArchiveFile":       true,
+		"GetUpdateSettings":     true,
+		"SetAutoUpdateEnabled":  true,
+		"CheckForUpdates":       true,
+		"InstallUpdate":         true,
 	}
 
 	ft := reflect.TypeOf(NewIPCFacade(New(t.TempDir())))
@@ -151,5 +155,31 @@ func TestIPCFacadeSurfaceExcludesControlAndLifecycleMethods(t *testing.T) {
 		if _, ok := at.MethodByName(forbidden); ok {
 			t.Fatalf("forbidden method %s must not be exported on *App", forbidden)
 		}
+	}
+}
+
+func TestAutoUpdateOptOutSkipsOutboundChecks(t *testing.T) {
+	root := t.TempDir()
+	a := New(root)
+	facade := NewIPCFacade(a)
+
+	// Default is enabled (opt-out model).
+	if s := facade.GetUpdateSettings(); !s.AutoUpdateEnabled {
+		t.Fatal("expected AutoUpdateEnabled default true")
+	}
+
+	// Opt out and verify CheckForUpdates(false) returns SkippedReason=disabled without any network call.
+	s, err := facade.SetAutoUpdateEnabled(false)
+	if err != nil || s.AutoUpdateEnabled {
+		t.Fatalf("SetAutoUpdateEnabled(false): s=%+v err=%v", s, err)
+	}
+	// Point updater URL to an invalid address to prove zero outbound requests occur when opted out.
+	a.updater.LatestAPIURL = "https://invalid.local.test/should-not-be-called"
+	res, err := facade.CheckForUpdates(false)
+	if err != nil {
+		t.Fatalf("CheckForUpdates(false) when disabled returned error: %v", err)
+	}
+	if res.SkippedReason != "disabled" || res.UpdateAvailable {
+		t.Fatalf("expected SkippedReason=disabled, got %+v", res)
 	}
 }
