@@ -4,6 +4,10 @@ All notable changes to **Cuimhne** will be documented in this file.
 
 ## [Unreleased]
 
+## [v0.1.5] - 2026-12-01
+
+- **GitHub `build-macos` container shell fix:** Set `defaults.run.shell: bash` on the `build-macos` container job in `.github/workflows/release.yml` and `scripts/publish/release.yml` (and guarded it in `scripts/check-repo.sh`) so `set -euo pipefail` runs under Bash instead of Debian `dash`.
+
 ## [v0.1.4] - 2026-12-01
 
 - **Signal Desktop re-sync & legacy dedup repair (migration `0004`):** Fixed `UpsertSource` to reuse existing local `signal_desktop` source rows on repeated **Sync Now** runs instead of creating duplicate Loaded Archive entries; added migration `0004_dedup_normalization.sql` + automatic pre-migration backup reconciliation that merges duplicate `signal_desktop` sources, upgrades legacy pre-v0.1.0 NUL-delimited `dedup_hash` rows, eliminates duplicate messages and media attachments across the hash format upgrade, and rebuilds FTS5/heatmap/link indexes.
