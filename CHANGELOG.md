@@ -4,6 +4,10 @@ All notable changes to **Cuimhne** will be documented in this file.
 
 ## [Unreleased]
 
+## [v0.1.6] - 2026-12-01
+
+- **GitHub `build-macos` container VCS fix:** Passed `-buildvcs=false` and configured `safe.directory` in `build-macos` (`.github/workflows/release.yml`, `scripts/publish/release.yml`, guarded in `scripts/check-repo.sh`) so `go build` succeeds inside GitHub Actions root containers over host-owned checkouts.
+
 ## [v0.1.5] - 2026-12-01
 
 - **GitHub `build-macos` container shell fix:** Set `defaults.run.shell: bash` on the `build-macos` container job in `.github/workflows/release.yml` and `scripts/publish/release.yml` (and guarded it in `scripts/check-repo.sh`) so `set -euo pipefail` runs under Bash instead of Debian `dash`.

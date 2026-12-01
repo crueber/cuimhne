@@ -161,6 +161,7 @@ jobs:
           fi
 
           MOD_PATH=$(awk '/^module / {print $2; exit}' go.mod)
+          git config --global --add safe.directory '*'
           MACOSX_DEPLOYMENT_TARGET=13.0 \
           OSXCROSS_NO_INCLUDE_PATH_WARNINGS=1 \
           CGO_ENABLED=1 \
@@ -169,7 +170,7 @@ jobs:
           CC="$DARWIN_CC" \
           CGO_CPPFLAGS="-DSQLITE_ENABLE_FTS5 -DSQLITE_SECURE_DELETE" \
           CGO_LDFLAGS="-framework UniformTypeIdentifiers ${AVAIL_LDFLAGS}" \
-            go build -trimpath -tags "desktop,production" \
+            go build -buildvcs=false -trimpath -tags "desktop,production" \
             -ldflags="-s -w -X ${MOD_PATH}/internal/app.AppVersion=${VERSION}" \
             -o "dist/Cuimhne.app/Contents/MacOS/cuimhne" ./cmd/cuimhne
 
