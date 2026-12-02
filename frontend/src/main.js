@@ -3,6 +3,7 @@ import './styles/app.css';
 
 import { initIPC } from './api/ipc.js';
 import { el } from './lib/dom.js';
+import { applyConversationSwitch, resolveTargetDate, resolveTargetYear } from './lib/atlasNav.js';
 import { parseFilterTokens, toggleQueryToken } from './lib/query.js';
 import { renderVaultUnlock } from './components/vaultUnlock.js';
 import { renderSidebar } from './components/sidebar.js';
@@ -177,14 +178,14 @@ async function loadUnlockedWorkspace() {
     if (!state.allChatsMode && !state.selectedConversationId && state.conversations.length > 0) {
       state.selectedConversationId = state.conversations[0].id;
     }
-    await refreshAtlasData({ sidebar: true });
+    await refreshAtlasData({ sidebar: true, jumpToLatest: true });
   } catch (err) {
     state.workspaceError = String(err && err.message ? err.message : err);
     updateAtlasSlots({ error: true });
   }
 }
 
-async function refreshAtlasData({ sidebar = false } = {}) {
+async function refreshAtlasData({ sidebar = false, jumpToLatest = false } = {}) {
   const gen = ++atlasLoadGen;
   state.workspaceLoading = true;
   state.workspaceError = '';
@@ -193,23 +194,23 @@ async function refreshAtlasData({ sidebar = false } = {}) {
     const years = (await ipc.GetYears(scopeConvId)) || [];
     if (gen !== atlasLoadGen) return;
     state.years = years.length > 0 ? years : [new Date().getFullYear()];
-    if (!state.years.includes(state.selectedYear)) {
-      state.selectedYear = state.years[state.years.length - 1];
-    }
+    state.selectedYear = resolveTargetYear(state.years, state.selectedYear, { jumpToLatest });
 
     const heatmap = await ipc.GetHeatmap(scopeConvId, state.selectedYear);
     if (gen !== atlasLoadGen) return;
     state.heatmap = heatmap;
 
-    if (!state.selectedDate || !state.selectedDate.startsWith(`${state.selectedYear}-`)) {
+    const needsDate = jumpToLatest || !state.selectedDate || !state.selectedDate.startsWith(`${state.selectedYear}-`);
+    if (needsDate) {
       const latest = await ipc.GetLatestActiveDate(scopeConvId);
       if (gen !== atlasLoadGen) return;
-      if (latest && latest.startsWith(`${state.selectedYear}-`)) {
-        state.selectedDate = latest;
-      } else {
-        const dates = Object.keys(state.heatmap.days || {}).sort();
-        state.selectedDate = dates.length > 0 ? dates[dates.length - 1] : `${state.selectedYear}-01-01`;
-      }
+      state.selectedDate = resolveTargetDate({
+        selectedYear: state.selectedYear,
+        currentDate: state.selectedDate,
+        latestActiveDate: latest,
+        heatmapDays: state.heatmap.days,
+        jumpToLatest,
+      });
     }
 
     if (isSearchActive()) {
@@ -400,17 +401,12 @@ function buildSidebarPanel() {
       updateAtlasSlots({ sidebar: true, topbar: true });
     },
     onSelectAllChats: async () => {
-      state.allChatsMode = true;
-      state.rangeStart = '';
-      state.rangeEnd = '';
-      await refreshAtlasData({ sidebar: true });
+      applyConversationSwitch(state, { allChatsMode: true });
+      await refreshAtlasData({ sidebar: true, jumpToLatest: true });
     },
     onSelectConversation: async (id) => {
-      state.allChatsMode = false;
-      state.selectedConversationId = id;
-      state.rangeStart = '';
-      state.rangeEnd = '';
-      await refreshAtlasData({ sidebar: true });
+      applyConversationSwitch(state, { allChatsMode: false, conversationId: id });
+      await refreshAtlasData({ sidebar: true, jumpToLatest: true });
     },
     onContactFilterChange: async (val) => {
       state.contactFilter = val;
@@ -449,6 +445,9 @@ function buildTopbarPanel(conv, searchOn) {
     onSelectYear: async (yr) => {
       state.selectedYear = yr;
       state.selectedDate = '';
+      state.rangeStart = '';
+      state.rangeEnd = '';
+      state.activeHour = -1;
       await refreshAtlasData();
     },
     onSearchInput: (val) => {
@@ -477,12 +476,12 @@ function buildChipsPanel(conv, searchOn) {
     parsedTokens: parseFilterTokens(state.searchQuery),
     yearSpanLabel,
     onClearContactScope: async () => {
-      state.allChatsMode = true;
-      await refreshAtlasData({ sidebar: true });
+      applyConversationSwitch(state, { allChatsMode: true });
+      await refreshAtlasData({ sidebar: true, jumpToLatest: true });
     },
     onSetAllChats: async () => {
-      state.allChatsMode = !state.allChatsMode;
-      await refreshAtlasData({ sidebar: true });
+      applyConversationSwitch(state, { allChatsMode: !state.allChatsMode });
+      await refreshAtlasData({ sidebar: true, jumpToLatest: true });
     },
     onToggleToken: async (tok) => {
       state.searchQuery = toggleQueryToken(state.searchQuery, tok);

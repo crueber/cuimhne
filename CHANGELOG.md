@@ -4,6 +4,10 @@ All notable changes to **Cuimhne** will be documented in this file.
 
 ## [Unreleased]
 
+## [v0.1.9] - 2026-12-02
+
+- **Jump to most recent history on conversation switch:** Switching to another contact or **All Chats** now clears stale date/range/hour selections and jumps directly to that conversation's most recent active year and day instead of carrying over the previous contact's date.
+
 ## [v0.1.8] - 2026-12-01
 
 - **OS-aware direct Download Now on static site:** Added progressive-enhancement OS detection (`site/download.js`, version-baked via `scripts/site/build.sh`) so the GitHub Pages hero button and platform cards link directly to the matching macOS/Windows/Linux release binary, with a GitHub Releases & SHA-256 checksums link underneath.
