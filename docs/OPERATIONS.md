@@ -7,6 +7,7 @@ Cuimhne provides first-class support for **Windows**, **macOS**, and **Linux**, 
 - **Windows:** `%APPDATA%\Signal\` (DPAPI `safeStorage` key unwrapping)
 - **macOS:** `~/Library/Application Support/Signal/` (Keychain `Signal Safe Storage` unwrapping)
 - **Linux:** `~/.config/Signal/` (`libsecret` / `kwallet` unwrapping)
+- **Linux build/runtime libraries:** GTK 3, WebKitGTK **4.1** (`libwebkit2gtk-4.1-dev`; Ubuntu 24.04+, Debian 13+) and a Secret Service keyring. The `Makefile` adds the Wails `webkit2_41` build tag whenever that pkg-config file is present, and falls back to WebKitGTK 4.0 on older images; override with `WEBKIT_VERSION=4.0` or `WEBKIT_VERSION=4.1`.
 
 ## 2. Syncing, Importing & Exporting
 
@@ -31,4 +32,5 @@ Cuimhne provides first-class support for **Windows**, **macOS**, and **Linux**, 
 
 - Run `make install-tools` once to install the pinned `staticcheck` (`v0.8.2`, required for Go 1.27 export data) into `bin/tools/staticcheck` (`bin/tools/staticcheck.exe` on Windows).
 - Run `make check` before committing any change to verify formatting, `go vet` (plus pinned `staticcheck` `v0.8.2` when installed locally via `make install-tools`; set `CI=true` or `REQUIRE_STATICCHECK=1` to fail if missing), frontend production build, JS/Go unit tests, leak gate, and repository baseline compliance. CI (`CI=true`) installs and enforces pinned `staticcheck` `v0.8.2` unconditionally on every platform.
+- GitHub Actions Linux jobs pin `ubuntu-24.04` and install `libwebkit2gtk-4.1-dev`; the Forgejo `docker` runner stays on Debian bookworm with `libwebkit2gtk-4.0-dev`, and the `Makefile` picks the matching Wails tag on each. `scripts/check-repo.sh` fails a GitHub or publish-template workflow that uses `ubuntu-latest` or WebKitGTK 4.0, because `ubuntu-latest` now resolves to an image without the 4.0 packages.
 - Before publishing new or updated screenshots (`docs/images/`), visually inspect every screenshot (or run OCR) to confirm only fictional sample contacts and synthetic paths (e.g. `C:\Users\demo\...`) appear; `scripts/check-leaks.sh` automatically scans embedded image metadata (`tEXt`/`iTXt`/EXIF/XMP) for paths, emails, and tokens, while visual pixels require human/OCR review.

@@ -99,6 +99,18 @@ for wf in .github/workflows/*.yml scripts/publish/*.yml; do
   fi
 done
 
+# Pin Linux runners: ubuntu-latest rolls onto new Ubuntu images that no longer ship WebKitGTK 4.0.
+# GitHub and the publish templates build Wails against WebKitGTK 4.1; Forgejo keeps its 4.0 runner.
+for wf in .github/workflows/*.yml scripts/publish/*.yml; do
+  [ -e "$wf" ] || continue
+  if grep -q 'ubuntu-latest' "$wf"; then
+    fail "$wf must pin a Linux runner image (ubuntu-24.04), not ubuntu-latest"
+  fi
+  if grep -q 'libwebkit2gtk-4.0-dev' "$wf"; then
+    fail "$wf must use libwebkit2gtk-4.1-dev (WebKitGTK 4.0 is gone from current images)"
+  fi
+done
+
 # Verify Forgejo CI installs Go and Wails Linux desktop dev headers on its node:20-bookworm runner.
 if [ -f .forgejo/workflows/ci.yml ]; then
   for dep in "go.dev/dl/" "libwebkit2gtk-4.0-dev" "libsecret-1-dev"; do
@@ -114,6 +126,7 @@ if [ -f .forgejo/workflows/release.yml ]; then
   fi
 fi
 grep -q 'CGO_LDFLAGS := -lm' Makefile || fail "Makefile must link -lm on Linux for SQLite FTS5 BM25"
+grep -q 'webkit2_41' Makefile || fail "Makefile must pass the Wails webkit2_41 tag when WebKitGTK 4.1 is installed"
 
 # Verify SCHEMA-AND-ENCRYPTION.md does not contradict HMAC-keyed blob paths.
 if [ -f docs/SCHEMA-AND-ENCRYPTION.md ]; then

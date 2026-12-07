@@ -46,5 +46,5 @@ gh attestation verify cuimhne-*.zip --owner crueber
 ### First launch notes (unsigned builds — no Apple notarization / Windows Authenticode cert yet)
 - **macOS (Apple Silicon):** Unzip and move `Cuimhne.app` to Applications. Open `Cuimhne.app`; if Gatekeeper prompts, choose **System Settings → Privacy & Security → Open Anyway** (or run `xattr -dr com.apple.quarantine Cuimhne.app`).
 - **Windows (amd64):** Unzip and run `cuimhne.exe`. If SmartScreen appears, choose **More info → Run anyway** (uses built-in Windows WebView2).
-- **Linux (amd64):** Extract and run `./cuimhne` (requires GTK 3 / WebKit2GTK and Secret Service / KWallet for Signal sync or keyring mode).
+- **Linux (amd64):** Extract and run `./cuimhne` (requires GTK 3 / WebKitGTK 4.1 on Ubuntu 24.04, Debian 13 or newer, plus Secret Service / KWallet for Signal sync or keyring mode).
 EOF

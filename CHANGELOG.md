@@ -4,6 +4,10 @@ All notable changes to **Cuimhne** will be documented in this file.
 
 ## [Unreleased]
 
+## [v0.1.10] - 2026-12-07
+
+- **Linux CI, nightly, and releases on Ubuntu 24.04 / WebKitGTK 4.1:** Pinned every GitHub Actions Linux job to `ubuntu-24.04` and moved the Wails Linux build to `libwebkit2gtk-4.1-dev`, because `ubuntu-latest` now resolves to Ubuntu 26.04, which no longer ships WebKitGTK 4.0 (the nightly job had been failing on `apt-get install` for five nights). The `Makefile` now adds the `webkit2_41` build tag automatically when the 4.1 pkg-config file exists (override with `WEBKIT_VERSION`) and applies it to `vet`, `test`, `test-slow`, and `bench`, the Forgejo bookworm runner keeps 4.0, and `scripts/check-repo.sh` rejects `ubuntu-latest` or WebKitGTK 4.0 in GitHub and publish-template workflows. Linux release binaries now require Ubuntu 24.04+ / Debian 13+ (glibc 2.39, WebKitGTK 4.1).
+
 ## [v0.1.9] - 2026-12-02
 
 - **Jump to most recent history on conversation switch:** Switching to another contact or **All Chats** now clears stale date/range/hour selections and jumps directly to that conversation's most recent active year and day instead of carrying over the previous contact's date.
